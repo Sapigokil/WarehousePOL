@@ -51,8 +51,8 @@ class OutboundKhususController extends Controller
             }
         }
 
-        // --- ATURAN RENTANG SERI SEMENTARA (20 PASANG SERI UNTUK IMPORT STNK) ---
-        $maxSeriCount = 20;
+        // --- ATURAN RENTANG SERI (SERAGAM UNTUK SEMUA KATEGORI) ---
+        $maxSeriCount = 1;
 
         // Inisiasi PhpSpreadsheet
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
@@ -279,8 +279,7 @@ class OutboundKhususController extends Controller
             }
         }
 
-        // --- ATURAN RENTANG SERI SEMENTARA (20 PASANG SERI UNTUK IMPORT STNK) ---
-        $maxSeriCount = 20;
+        $maxSeriCount = 1;
 
         $currentCol = 6; 
         $colMap = [];
