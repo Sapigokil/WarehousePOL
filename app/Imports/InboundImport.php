@@ -9,7 +9,6 @@ use App\Models\InDetail;
 use App\Models\InLog;
 use App\Models\InStock;
 use App\Models\Material;
-use App\Models\Stock;
 use App\Models\Warehouse;
 use App\Models\SystemLog;
 use Illuminate\Support\Facades\DB;
@@ -52,9 +51,9 @@ class InboundImport implements ToCollection
         // Ubah menjadi format standar database
         $parsed = date('Y-m-d', strtotime($tglEng));
         
-        // Jika strtotime gagal membaca, akan menghasilkan 1970-01-01, kembalikan null atau tanggal hari ini
+        // Jika strtotime gagal membaca, akan menghasilkan 1970-01-01, kembalikan tanggal hari ini
         if ($parsed === '1970-01-01' || !$parsed) {
-            return date('Y-m-d'); // Fallback aman
+            return date('Y-m-d');
         }
 
         return $parsed;
@@ -89,7 +88,7 @@ class InboundImport implements ToCollection
             }
         }
 
-        // Tentukan jumlah baris header yang harus dilewati (Kembali ke default 2 atau 3)
+        // Tentukan jumlah baris header yang harus dilewati (2 atau 3)
         $headerRowsToSkip = $hasChildren ? 3 : 2;
 
         $parseSerial = function($string) {
@@ -206,7 +205,7 @@ class InboundImport implements ToCollection
                         'sppm_serial_end'   => $finalEnd,
                     ]);
 
-                    // Proses fisik stok dan rekonsiliasi HANYA berjalan jika QTY > 0
+                    // Proses fisik stok masuk ke InStock HANYA jika QTY > 0
                     if ($qty > 0) {
                         InStock::create([
                             'in_log_id'    => $log->id,
@@ -216,149 +215,6 @@ class InboundImport implements ToCollection
                             'serial_start' => $finalStart,
                             'serial_end'   => $finalEnd,
                         ]);
-
-                        // 2. Logika Auto-Reconciliation (Pelunasan Utang Gudang)
-                        if ($isSerialized) {
-                            $unfulfilled = [['awal' => $finalStart, 'akhir' => $finalEnd]];
-
-                            $negStocks = Stock::where('material_id', $material->id)
-                                              ->where('qty', '<', 0)
-                                              ->where('prefix', $finalPrefix)
-                                              ->orderBy('created_at', 'asc')
-                                              ->lockForUpdate()
-                                              ->get();
-
-                            foreach ($negStocks as $negStock) {
-                                if (empty($unfulfilled)) break;
-                                $new_unfulfilled = [];
-
-                                foreach ($unfulfilled as $inc) {
-                                    $overlapAwal = max($negStock->seri_awal, $inc['awal']);
-                                    $overlapAkhir = min($negStock->seri_akhir, $inc['akhir']);
-
-                                    if ($overlapAwal <= $overlapAkhir) {
-                                        // Ditemukan kecocokan irisan
-                                        if ($overlapAwal == $negStock->seri_awal && $overlapAkhir == $negStock->seri_akhir) {
-                                            // Lunas seluruhnya
-                                            $negStock->qty = 0;
-                                            $negStock->no_surat_masuk = preg_replace('/^MINUS-/', '', $negStock->no_surat_masuk);
-                                            $negStock->status = 'Lunas';
-                                            $negStock->keterangan = 'Utang stok telah lunas dari SPPM: ' . $sppm->sppm_no;
-                                            $negStock->save();
-                                        } else {
-                                            // Lunas sebagian (Tersplit)
-                                            // 1. Buat sisa minus KIRI (jika ada)
-                                            if ($negStock->seri_awal < $overlapAwal) {
-                                                $leftNeg = $negStock->replicate();
-                                                $leftNeg->qty = -( ($overlapAwal - 1) - $negStock->seri_awal + 1 );
-                                                $leftNeg->seri_akhir = $overlapAwal - 1;
-                                                $leftNeg->save();
-                                            }
-                                            // 2. Buat sisa minus KANAN (jika ada)
-                                            if ($negStock->seri_akhir > $overlapAkhir) {
-                                                $rightNeg = $negStock->replicate();
-                                                $rightNeg->qty = -( $negStock->seri_akhir - ($overlapAkhir + 1) + 1 );
-                                                $rightNeg->seri_awal = $overlapAkhir + 1;
-                                                $rightNeg->save();
-                                            }
-                                            
-                                            // 3. Ubah ID original menjadi porsi yang terbayar (Lunas) agar relasi tetap aman
-                                            $negStock->qty = 0;
-                                            $negStock->seri_awal = $overlapAwal;
-                                            $negStock->seri_akhir = $overlapAkhir;
-                                            $negStock->no_surat_masuk = preg_replace('/^MINUS-/', '', $negStock->no_surat_masuk);
-                                            $negStock->status = 'Lunas';
-                                            $negStock->total_harga = ($overlapAkhir - $overlapAwal + 1) * $price;
-                                            $negStock->keterangan = 'Utang stok sebagian lunas dari SPPM: ' . $sppm->sppm_no;
-                                            $negStock->save();
-                                        }
-
-                                        if ($inc['awal'] < $overlapAwal) {
-                                            $new_unfulfilled[] = ['awal' => $inc['awal'], 'akhir' => $overlapAwal - 1];
-                                        }
-                                        if ($inc['akhir'] > $overlapAkhir) {
-                                            $new_unfulfilled[] = ['awal' => $overlapAkhir + 1, 'akhir' => $inc['akhir']];
-                                        }
-                                    } else {
-                                        $new_unfulfilled[] = $inc; 
-                                    }
-                                }
-                                $unfulfilled = $new_unfulfilled;
-                            }
-
-                            // Sisa Inbound positif yang benar-benar jadi stok baru di gudang
-                            foreach ($unfulfilled as $u) {
-                                if (is_null($u['awal']) && is_null($u['akhir'])) {
-                                    $qtySisa = $qty;
-                                } else {
-                                    $qtySisa = $u['akhir'] - $u['awal'] + 1;
-                                }
-
-                                Stock::create([
-                                    'no_surat_masuk' => $sppm->sppm_no,
-                                    'tgl_masuk'      => $tglPenerimaan,
-                                    'material_id'    => $material->id,
-                                    'warehouse_id'   => $warehouseId,
-                                    'prefix'         => $finalPrefix,
-                                    'seri_awal'      => $u['awal'],
-                                    'seri_akhir'     => $u['akhir'],
-                                    'qty'            => $qtySisa,
-                                    'harga_satuan'   => $price,
-                                    'total_harga'    => $qtySisa * $price,
-                                    'status'         => '-',
-                                    'keterangan'     => 'Import otomatis via Excel',
-                                ]);
-                            }
-
-                        } else {
-                            // --- AUTO RECONCILIATION BULK (NON-SERI) ---
-                            $qty_incoming = $qty;
-                            $negStocks = Stock::where('material_id', $material->id)
-                                              ->where('qty', '<', 0)
-                                              ->orderBy('created_at', 'asc')
-                                              ->lockForUpdate()
-                                              ->get();
-
-                            foreach($negStocks as $negStock) {
-                                if ($qty_incoming <= 0) break;
-
-                                $utang = abs($negStock->qty);
-                                $bayar = min($utang, $qty_incoming);
-
-                                if ($bayar == $utang) {
-                                    // Terbayar lunas seluruhnya
-                                    $negStock->qty = 0;
-                                    $negStock->no_surat_masuk = preg_replace('/^MINUS-/', '', $negStock->no_surat_masuk);
-                                    $negStock->status = 'Lunas';
-                                    $negStock->keterangan = 'Utang stok telah lunas dari SPPM: ' . $sppm->sppm_no;
-                                    $negStock->save();
-                                } else {
-                                    // Terbayar sebagian (kurangi utang)
-                                    $negStock->qty += $bayar; 
-                                    $negStock->keterangan = 'Utang berkurang dari SPPM: ' . $sppm->sppm_no;
-                                    $negStock->save();
-                                }
-                                $qty_incoming -= $bayar;
-                            }
-
-                            // Sisa barang non-seri menjadi stok riil
-                            if ($qty_incoming > 0) {
-                                Stock::create([
-                                    'no_surat_masuk' => $sppm->sppm_no,
-                                    'tgl_masuk'      => $tglPenerimaan,
-                                    'material_id'    => $material->id,
-                                    'warehouse_id'   => $warehouseId,
-                                    'prefix'         => null,
-                                    'seri_awal'      => null,
-                                    'seri_akhir'     => null,
-                                    'qty'            => $qty_incoming,
-                                    'harga_satuan'   => $price,
-                                    'total_harga'    => $qty_incoming * $price,
-                                    'status'         => '-',
-                                    'keterangan'     => 'Import otomatis via Excel',
-                                ]);
-                            }
-                        }
                     }
                 }
                 

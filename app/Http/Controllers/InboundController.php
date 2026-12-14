@@ -8,8 +8,7 @@ use App\Models\InLog;
 use App\Models\InStock;
 use App\Models\Material;
 use App\Models\MaterialCategory;
-use App\Models\Stock;
-use App\Models\OutStock;
+use App\Models\StockBuku;
 use App\Models\Warehouse;
 use App\Models\SystemLog;
 use Illuminate\Http\Request;
@@ -171,25 +170,27 @@ class InboundController extends Controller
         }
 
         foreach ($request->items as $item) {
-            $prefix = $item['sppm_serial_prefix'] ?? null;
-            $startStr = $item['sppm_serial_start'] ?? null;
-            $endStr = $item['sppm_serial_end'] ?? null;
+            $prefix = $item['sppm_serial_prefix'] ?? $item['serial_prefix'] ?? null;
+            $startStr = $item['sppm_serial_start'] ?? $item['serial_start'] ?? null;
+            $endStr = $item['sppm_serial_end'] ?? $item['serial_end'] ?? null;
 
             if ($startStr && $endStr) {
                 $start = (int) str_replace('.', '', $startStr);
                 $end = (int) str_replace('.', '', $endStr);
 
-                $isOverlap = Stock::where('material_id', $item['material_id'])
-                    ->where('prefix', $prefix)
-                    ->where('seri_awal', '<=', $end)
-                    ->where('seri_akhir', '>=', $start)
+                $isOverlap = InStock::where('material_id', $item['material_id'])
+                    ->where('serial_prefix', $prefix)
+                    ->whereNotNull('serial_start')
+                    ->whereNotNull('serial_end')
+                    ->where('serial_start', '<=', $end)
+                    ->where('serial_end', '>=', $start)
                     ->exists();
 
                 if ($isOverlap) {
                     if ($lampiranPath && Storage::disk('public')->exists($lampiranPath)) {
                         Storage::disk('public')->delete($lampiranPath); 
                     }
-                    return back()->withInput()->with('error', "GAGAL! Terdapat rentang Nomor Seri yang tumpang tindih (duplikat) pada Master Stock untuk prefix {$prefix}.");
+                    return back()->withInput()->with('error', "GAGAL! Terdapat rentang Nomor Seri yang tumpang tindih (duplikat) pada Data Barang Masuk untuk prefix {$prefix}.");
                 }
             }
         }
@@ -256,21 +257,6 @@ class InboundController extends Controller
                         'serial_start' => $currentMode === 'mode-2' ? $realStart : $sppmStart,
                         'serial_end'   => $currentMode === 'mode-2' ? $realEnd : $sppmEnd,
                     ]);
-
-                    Stock::create([
-                        'no_surat_masuk' => $sppm->sppm_no,
-                        'tgl_masuk'      => $batchDate,
-                        'material_id'    => $item['material_id'],
-                        'warehouse_id'   => $request->warehouse_id,
-                        'prefix'         => $currentMode === 'mode-2' ? $realPrefix : $sppmPrefix,
-                        'seri_awal'      => $currentMode === 'mode-2' ? $realStart : $sppmStart,
-                        'seri_akhir'     => $currentMode === 'mode-2' ? $realEnd : $sppmEnd,
-                        'qty'            => $qtyReceived,
-                        'harga_satuan'   => $item['harga_satuan'] ?? 0,
-                        'total_harga'    => ($item['harga_satuan'] ?? 0) * $qtyReceived,
-                        'status'         => '-',
-                        'keterangan'     => $request->batch_notes ?? 'Penerimaan Tahap 1',
-                    ]);
                 }
             }
 
@@ -311,7 +297,6 @@ class InboundController extends Controller
         
         // Ambil current mode dari request
         $currentMode = $request->input('inbound_mode', 'mode-1');
-        $oldSppmNo = $sppm->sppm_no;
         $oldDate = $sppm->sppm_date;
 
         // 1. VALIDASI INPUT TERLINDUNGI
@@ -348,12 +333,16 @@ class InboundController extends Controller
                     $start = (int) str_replace('.', '', $startStr);
                     $end   = (int) str_replace('.', '', $endStr);
 
-                    // Mengecek duplikasi dengan mengecualikan nomor SPPM lama
-                    $isOverlap = Stock::where('material_id', $matId)
-                        ->where('no_surat_masuk', '!=', $oldSppmNo) 
-                        ->where('prefix', $prefix)
-                        ->where('seri_awal', '<=', $end)
-                        ->where('seri_akhir', '>=', $start)
+                    // Mengecek duplikasi pada InStock dengan mengecualikan dokumen SPPM yang sedang diedit
+                    $isOverlap = InStock::where('material_id', $matId)
+                        ->whereHas('log', function ($q) use ($sppm) {
+                            $q->where('in_sppm_id', '!=', $sppm->id);
+                        })
+                        ->where('serial_prefix', $prefix)
+                        ->whereNotNull('serial_start')
+                        ->whereNotNull('serial_end')
+                        ->where('serial_start', '<=', $end)
+                        ->where('serial_end', '>=', $start)
                         ->exists();
 
                     if ($isOverlap) {
@@ -401,21 +390,6 @@ class InboundController extends Controller
                             'serial_start' => $realStart,
                             'serial_end'   => $realEnd,
                         ]);
-
-                        Stock::create([
-                            'no_surat_masuk' => $sppm->sppm_no,
-                            'tgl_masuk'      => $request->batch_date,
-                            'material_id'    => $matId,
-                            'warehouse_id'   => $sppm->warehouse_id,
-                            'prefix'         => $realPrefix,
-                            'seri_awal'      => $realStart,
-                            'seri_akhir'     => $realEnd,
-                            'qty'            => $qtyReceived,
-                            'harga_satuan'   => $item['harga_satuan'] ?? 0,
-                            'total_harga'    => ($item['harga_satuan'] ?? 0) * $qtyReceived,
-                            'status'         => '-',
-                            'keterangan'     => $request->batch_notes ?? "Penerimaan Tahap {$nextBatch}."
-                        ]);
                     }
 
                     $detail = $sppm->details->where('material_id', $matId)->first();
@@ -436,6 +410,8 @@ class InboundController extends Controller
                     'status'     => $isAllCompleted ? 'completed' : 'partial',
                     'updated_by' => auth()->id()
                 ]);
+
+                StockBuku::where('in_sppm_id', $sppm->id)->delete();
 
                 $newValuesLog = array_merge([
                     'Nomor SPPM' => $sppm->sppm_no,
@@ -502,7 +478,7 @@ class InboundController extends Controller
             $newChanges['Keterangan'] = 'Update dilakukan namun tidak terdeteksi perubahan kuantitas/nomor SPPM.';
         }
 
-        DB::transaction(function () use ($request, $sppm, $oldSppmNo, $oldChanges, $newChanges, $lampiranPath) {
+        DB::transaction(function () use ($request, $sppm, $oldChanges, $newChanges, $lampiranPath) {
             
             // 1. Update Header SPPM
             $sppm->update([
@@ -514,12 +490,7 @@ class InboundController extends Controller
                 'updated_by'   => auth()->id()
             ]);
 
-            // 2. Jika No. SPPM berubah, sesuaikan data Stock Gudang lama yang terkait
-            if ($oldSppmNo !== $request->sppm_no) {
-                Stock::where('no_surat_masuk', $oldSppmNo)->update(['no_surat_masuk' => $request->sppm_no]);
-            }
-
-            // 3. Update / Sinkronisasi Detail & Stock
+            // 2. Update / Sinkronisasi Detail & InStock
             foreach ($request->items as $key => $item) {
                 if (isset($item['target_qty'])) {
                     
@@ -557,32 +528,15 @@ class InboundController extends Controller
                                     'serial_end'   => $sppmEnd
                                 ]
                             );
-
-                            Stock::updateOrCreate(
-                                [
-                                    'no_surat_masuk' => $request->sppm_no,
-                                    'material_id'    => $matId
-                                ],
-                                [
-                                    'tgl_masuk'    => $request->sppm_date,
-                                    'warehouse_id' => $request->warehouse_id,
-                                    'prefix'       => $sppmPrefix,
-                                    'seri_awal'    => $sppmStart,
-                                    'seri_akhir'   => $sppmEnd,
-                                    'qty'          => $targetQty,
-                                    'harga_satuan' => $item['harga_satuan'] ?? 0,
-                                    'total_harga'  => ($item['harga_satuan'] ?? 0) * $targetQty,
-                                    'status'       => '-',
-                                    'keterangan'   => $request->notes_manifes
-                                ]
-                            );
                         } else {
                             InStock::where('in_log_id', $firstLog->id)->where('material_id', $matId)->delete();
-                            Stock::where('no_surat_masuk', $request->sppm_no)->where('material_id', $matId)->delete();
                         }
                     }
                 }
             }
+
+            // Bersihkan cache Buku Alokasi untuk SPPM ini agar otomatis ter-sync ulang
+            StockBuku::where('in_sppm_id', $sppm->id)->delete();
 
             if (method_exists($this, 'recordLog')) {
                 $this->recordLog('UPDATED', 'DOKUMEN SPPM', $sppm->id, $oldChanges, $newChanges);
@@ -600,15 +554,9 @@ class InboundController extends Controller
         $deletedSppmNo = $sppm->sppm_no;
         $deletedSppmDate = $sppm->sppm_date;
 
-        $stockIds = Stock::where('no_surat_masuk', $sppm->sppm_no)->pluck('id');
-        $isUsedInOutbound = OutStock::whereIn('stock_id', $stockIds)->exists();
-
-        if ($isUsedInOutbound) {
-            return redirect()->back()->with('error', 'GAGAL MENGHAPUS! Data Inbound ini tidak dapat dihapus karena barang di dalamnya sudah didistribusikan di menu Outbound. Silakan hapus/batalkan data Outbound terkait terlebih dahulu.');
-        }
-
         DB::transaction(function () use ($sppm, $deletedSppmNo, $deletedSppmDate) {
-            Stock::where('no_surat_masuk', $sppm->sppm_no)->delete();
+            StockBuku::where('in_sppm_id', $sppm->id)->delete();
+
             foreach ($sppm->logs as $log) {
                 InStock::where('in_log_id', $log->id)->delete();
             }
@@ -629,7 +577,7 @@ class InboundController extends Controller
             $sppm->delete();
         });
 
-        return redirect()->route('inbound.index')->with('success', 'Dokumen dan Master Stock terkait berhasil dihapus.');
+        return redirect()->route('inbound.index')->with('success', 'Dokumen Barang Masuk terkait berhasil dihapus.');
     }
 
     /**
@@ -645,15 +593,6 @@ class InboundController extends Controller
         // Ambil semua data SPPM yang dipilih beserta relasinya
         $sppms = InSppm::with('logs')->whereIn('id', $request->ids)->get();
 
-        // 1. Cek Validasi Outbound (Apakah ada SPPM yang sudah dipakai di Outbound)
-        $sppmNos = $sppms->pluck('sppm_no')->toArray();
-        $stockIds = Stock::whereIn('no_surat_masuk', $sppmNos)->pluck('id');
-        $isUsedInOutbound = OutStock::whereIn('stock_id', $stockIds)->exists();
-
-        if ($isUsedInOutbound) {
-            return redirect()->back()->with('error', 'GAGAL MENGHAPUS MASSAL! Salah satu atau beberapa dokumen Inbound yang Anda pilih tidak dapat dihapus karena barang di dalamnya sudah didistribusikan di menu Outbound. Silakan batalkan centang pada dokumen terkait atau hapus data Outbound-nya terlebih dahulu.');
-        }
-
         try {
             DB::beginTransaction();
 
@@ -663,7 +602,8 @@ class InboundController extends Controller
                 $deletedSppmDate = $sppm->sppm_date;
 
                 // Hapus data berelasi
-                Stock::where('no_surat_masuk', $sppm->sppm_no)->delete();
+                StockBuku::where('in_sppm_id', $sppm->id)->delete();
+
                 foreach ($sppm->logs as $log) {
                     InStock::where('in_log_id', $log->id)->delete();
                 }
