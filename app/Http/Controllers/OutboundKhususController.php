@@ -52,7 +52,7 @@ class OutboundKhususController extends Controller
         }
 
         // --- ATURAN RENTANG SERI (SERAGAM UNTUK SEMUA KATEGORI) ---
-        $maxSeriCount = 1;
+        $maxSeriCount = 20;
 
         // Inisiasi PhpSpreadsheet
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
