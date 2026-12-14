@@ -279,7 +279,7 @@ class OutboundKhususController extends Controller
             }
         }
 
-        $maxSeriCount = 1;
+        $maxSeriCount = 20;
 
         $currentCol = 6; 
         $colMap = [];
