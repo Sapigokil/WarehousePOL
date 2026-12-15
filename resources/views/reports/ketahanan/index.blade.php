@@ -8,7 +8,7 @@
     .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
     .stat-card.active-filter { border-width: 2px; }
 
-    /* Tabel Utama dengan Batas Tegas */
+    /* Tabel Standar (Tab 1) */
     .table-wrapper-ketahanan {
         border: 1px solid #cbd5e1;
         border-radius: 8px;
@@ -37,49 +37,89 @@
         vertical-align: middle;
         border-bottom: 1px solid #cbd5e1;
     }
-
-    /* Zebra Striping untuk Tab Standar */
     .table-standar tbody tr:nth-child(odd) { background-color: #ffffff; }
     .table-standar tbody tr:nth-child(even) { background-color: #f8fafc; }
     .table-standar tbody tr:hover { background-color: #eff6ff !important; }
-
-    /* Zebra Striping & Hover untuk Tab Experimental (Pasangan Baris Utama + Collapse) */
-    .exp-row-clickable {
-        cursor: pointer;
-        transition: background-color 0.15s ease;
-    }
-    .exp-row-clickable.row-odd { background-color: #ffffff; }
-    .exp-row-clickable.row-even { background-color: #f8fafc; }
-    .exp-row-clickable:hover { background-color: #eff6ff !important; }
-
-    /* Garis Aksen Status di Sisi Kiri Baris */
     .row-accent-kritis td:first-child { border-left: 4px solid #dc2626; }
     .row-accent-waspada td:first-child { border-left: 4px solid #f59e0b; }
     .row-accent-aman td:first-child { border-left: 4px solid #16a34a; }
 
-    /* State Saat Baris Dibuka (Expanded) */
-    .exp-row-clickable .chevron-icon { transition: transform 0.2s ease; color: #64748b; }
-    .exp-row-clickable[aria-expanded="true"] {
-        background-color: #e0f2fe !important;
+    /* ===================================================================== */
+    /* DESAIN CARD PER ITEM UNTUK TAB EXPERIMENTAL                           */
+    /* ===================================================================== */
+    .exp-cards-container {
+        background-color: #f1f5f9;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 14px;
     }
-    .exp-row-clickable[aria-expanded="true"] td {
-        border-bottom-color: #93c5fd;
+    .exp-item-card {
+        background-color: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        margin-bottom: 12px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .exp-row-clickable[aria-expanded="true"] .chevron-icon {
+    .exp-item-card:last-child {
+        margin-bottom: 0;
+    }
+    .exp-item-card:hover {
+        border-color: #94a3b8;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    .exp-item-card.card-status-kritis { border-left: 5px solid #dc2626; }
+    .exp-item-card.card-status-waspada { border-left: 5px solid #f59e0b; }
+    .exp-item-card.card-status-aman { border-left: 5px solid #16a34a; }
+
+    .exp-card-header {
+        padding: 14px 16px;
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 0.15s ease;
+    }
+    .exp-card-header:hover {
+        background-color: #f8fafc;
+    }
+    .exp-card-header .chevron-icon {
+        transition: transform 0.2s ease;
+        color: #64748b;
+    }
+    .exp-card-header[aria-expanded="true"] {
+        background-color: #eff6ff;
+        border-bottom: 1px solid #bfdbfe;
+    }
+    .exp-card-header[aria-expanded="true"] .chevron-icon {
         transform: rotate(90deg);
-        color: #0284c7;
+        color: #0d6efd;
     }
 
-    /* Panel Detail Collapse */
-    .exp-matrix-collapse td {
-        padding: 0 !important;
-        border-bottom: none !important;
+    .metric-pill-box {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        padding: 7px 10px;
+        height: 100%;
     }
-    .detail-collapse-box {
-        background-color: #f0f9ff;
-        border-left: 4px solid #0284c7;
-        border-bottom: 2px solid #94a3b8;
-        box-shadow: inset 0 3px 6px rgba(15, 23, 42, 0.05);
+    .exp-card-header[aria-expanded="true"] .metric-pill-box {
+        background-color: #ffffff;
+        border-color: #dbeafe;
+    }
+    .metric-pill-label {
+        font-size: 0.66rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        color: #64748b;
+        display: block;
+        margin-bottom: 2px;
+    }
+
+    /* Area Collapse di Dalam Card yang Sama */
+    .exp-card-collapse-body {
+        background-color: #f8fafc;
+        padding: 16px;
     }
 
     .progress-thin { height: 6px; border-radius: 999px; background-color: #e2e8f0; }
@@ -87,7 +127,7 @@
     .nav-tabs-ketahanan .nav-link:hover { color: #1e293b; background-color: #f8fafc; }
     .nav-tabs-ketahanan .nav-link.active { color: var(--primary-color, #0d6efd); background-color: #ffffff; border-color: #cbd5e1 #cbd5e1 #ffffff; }
 
-    /* Tabel Matriks 12 Bulan di Dalam Collapse */
+    /* Tabel Matriks 12 Bulan di Dalam Card */
     .table-matrix { width: 100%; border-collapse: collapse; background: #ffffff; }
     .table-matrix th { background-color: #1e293b; color: #ffffff; font-size: 0.72rem; font-weight: 700; text-align: center; padding: 8px 6px; border: 1px solid #334155; white-space: nowrap; }
     .table-matrix td { font-size: 0.76rem; text-align: center; padding: 8px 6px; border: 1px solid #cbd5e1; white-space: nowrap; }
@@ -327,226 +367,259 @@
         </div>
     @else
         <!-- =============================================================== -->
-        <!-- TAB 2: EXPERIMENTAL (MATRIKS 12 BULAN MAJU + ORDER H-3 + SIM)   -->
+        <!-- TAB 2: EXPERIMENTAL (METODE 1 ITEM = 1 CARD MANDIRI)            -->
         <!-- =============================================================== -->
         <div class="alert alert-primary bg-primary bg-opacity-10 border border-primary border-opacity-25 text-dark py-2 px-3 mb-3 d-flex align-items-start gap-2" style="font-size: 0.8rem;">
             <i class="fa-solid fa-flask-vial text-primary mt-1"></i>
             <div>
                 <strong>Proyeksi Pengadaan H-3 Bulan (Acuan Data Jan – Des {{ $baseYear }}):</strong>
-                Perhitungan murni memakai pola keluar <strong>{{ $baseYear }}</strong> (<code>rate_usage</code> hanya dipakai sebagai filter item). <strong>Jadwal Wajib Order</strong> otomatis ditetapkan <strong>3 bulan sebelum stok habis</strong>. Klik pada baris untuk membuka <strong>Matriks 12 Bulan Maju ({{ $forwardMonths[0]['full'] }} – {{ $forwardMonths[11]['full'] }})</strong> &amp; simulator order.
+                Perhitungan murni memakai pola keluar <strong>{{ $baseYear }}</strong> (<code>rate_usage</code> hanya dipakai sebagai filter item). <strong>Jadwal Wajib Order</strong> otomatis ditetapkan <strong>3 bulan sebelum stok habis</strong>. Klik pada card materiil untuk membuka <strong>Matriks 12 Bulan Maju ({{ $forwardMonths[0]['full'] }} – {{ $forwardMonths[11]['full'] }})</strong> &amp; simulator order.
             </div>
         </div>
 
-        <div class="table-wrapper-ketahanan">
-            <table class="table-ketahanan">
-                <thead>
-                    <tr>
-                        <th width="5%" class="text-center">No</th>
-                        <th width="23%">Nama Barang / Materiil</th>
-                        <th width="11%" class="text-end">Stok Gudang</th>
-                        <th width="13%" class="text-end">Total Keluar {{ $baseYear }}<br><small class="text-muted fw-normal">(Jan – Des)</small></th>
-                        <th width="13%" class="text-center">Puncak {{ $baseYear }}<br><small class="text-muted fw-normal">(Peak Bulanan)</small></th>
-                        <th width="13%" class="text-center">Estimasi Habis<br><small class="text-muted fw-normal">(Pola {{ $baseYear }})</small></th>
-                        <th width="13%" class="text-center">Jadwal Wajib Order<br><small class="text-muted fw-normal">(H-3 Bulan)</small></th>
-                        <th width="9%" class="text-center">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($expMaterials as $index => $material)
-                        @php
-                            $collapseId = 'expMatrixRow_' . $material->id;
-                            $zebraClass = $index % 2 === 0 ? 'row-odd' : 'row-even';
-                        @endphp
-                        <tr class="exp-row-clickable {{ $zebraClass }} row-accent-{{ $material->exp_status_code }}"
-                            data-bs-toggle="collapse"
-                            data-bs-target="#{{ $collapseId }}"
-                            aria-expanded="false"
-                            aria-controls="{{ $collapseId }}">
-                            <td class="text-center fw-bold text-muted" style="font-size: 0.85rem;">
-                                <i class="fa-solid fa-chevron-right chevron-icon me-1" style="font-size: 0.72rem;"></i>{{ $index + 1 }}
-                            </td>
-                            <td>
-                                <span class="fw-bold text-dark d-block" style="font-size: 0.86rem;">{{ $material->name }}</span>
-                                <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                    <span class="badge bg-white text-secondary border" style="font-size: 0.68rem;">
-                                        {{ $material->category->name ?? '-' }}
-                                    </span>
-                                    @if($material->exp_is_spiky)
-                                        <span class="badge text-white" style="background-color: #7c3aed; font-size: 0.67rem;" title="{{ $material->exp_spike_ratio }}% pengeluaran {{ $baseYear }} terjadi dalam 1 bulan puncak">
-                                            <i class="fa-solid fa-bolt me-1"></i>Lonjakan Tajam ({{ $material->exp_spike_ratio }}%)
-                                        </span>
-                                    @endif
-                                </div>
-                                <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
-                                    {{ $material->exp_pattern }}
-                                </small>
-                            </td>
-                            <td class="text-end fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}" style="font-size: 0.86rem;">
-                                {{ number_format($material->current_stock, 0, ',', '.') }}
-                                <small class="text-muted fw-normal d-block" style="font-size: 0.7rem;">{{ $material->satuan }}</small>
-                            </td>
-                            <td class="text-end" style="font-size: 0.84rem;">
-                                <span class="fw-bold text-dark">{{ number_format($material->exp_total_year, 0, ',', '.') }}</span>
-                                <small class="text-muted d-block" style="font-size: 0.7rem;">
-                                    {{ $material->exp_tx_count }} SPPM ({{ $material->exp_active_months }} bln)
-                                </small>
-                            </td>
-                            <td class="text-center" style="font-size: 0.83rem;">
-                                @if($material->exp_peak_qty > 0)
-                                    <span class="fw-bold text-dark d-block">{{ number_format($material->exp_peak_qty, 0, ',', '.') }}</span>
-                                    <span class="badge bg-white text-dark border" style="font-size: 0.7rem;">
-                                        {{ $material->exp_peak_label }}
-                                    </span>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td class="text-center" style="font-size: 0.83rem;">
-                                <span class="fw-bold {{ $material->exp_status_code === 'kritis' ? 'text-danger' : 'text-dark' }} d-block">
-                                    {{ $material->exp_depletion_label }}
-                                </span>
-                                @if($material->exp_shortage_qty > 0 && $material->current_stock > 0 && $material->exp_total_year > 0)
-                                    <small class="text-danger fw-semibold" style="font-size: 0.7rem;">
-                                        Defisit: -{{ number_format($material->exp_shortage_qty, 0, ',', '.') }}
-                                    </small>
-                                @endif
-                            </td>
-                            <td class="text-center">
-                                @if($material->exp_order_urgent)
-                                    <span class="badge bg-danger px-2 py-1 shadow-sm" style="font-size: 0.73rem;">
-                                        <i class="fa-solid fa-bell me-1"></i>{{ $material->exp_order_label }}
-                                    </span>
-                                @else
-                                    <span class="badge bg-white text-primary border border-primary px-2 py-1" style="font-size: 0.73rem;">
-                                        <i class="fa-regular fa-calendar-check me-1"></i>{{ $material->exp_order_label }}
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="text-center">
-                                <span class="badge {{ $material->exp_badge_class }} px-2 py-1 text-uppercase" style="font-size: 0.7rem;">
-                                    {{ $material->exp_status_code }}
-                                </span>
-                            </td>
-                        </tr>
-
-                        <!-- COLLAPSIBLE DETAIL ROW: OPSI B (MATRIKS HORIZONTAL 12 BULAN MAJU + SIMULATOR ORDER) -->
-                        <tr class="collapse exp-matrix-collapse" id="{{ $collapseId }}">
-                            <td colspan="8">
-                                <div class="detail-collapse-box p-3 p-md-4 sim-container" data-sim='@json($material->sim_payload)'>
-                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+        @if($expMaterials->isEmpty())
+            <div class="text-center py-5 text-muted bg-light rounded border">
+                <i class="fa-solid fa-flask-vial fs-2 mb-2 opacity-25"></i>
+                <p class="mb-0 small">Tidak ada materiil dengan <code>rate_usage &gt; 0</code> yang sesuai dengan filter pencarian.</p>
+            </div>
+        @else
+            <div class="exp-cards-container">
+                @foreach($expMaterials as $index => $material)
+                    @php
+                        $collapseId = 'expMatrixCard_' . $material->id;
+                    @endphp
+                    <div class="exp-item-card card-status-{{ $material->exp_status_code }}">
+                        <!-- HEADER CARD (KLIK UNTUK EXPAND MATRIKS) -->
+                        <div class="exp-card-header"
+                             data-bs-toggle="collapse"
+                             data-bs-target="#{{ $collapseId }}"
+                             aria-expanded="false"
+                             aria-controls="{{ $collapseId }}">
+                            <div class="row g-2 align-items-center">
+                                <!-- KIRI: NOMOR, NAMA BARANG, KATEGORI & POLA -->
+                                <div class="col-12 col-xl-4">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <div class="pt-1 text-nowrap">
+                                            <i class="fa-solid fa-chevron-right chevron-icon me-1" style="font-size: 0.75rem;"></i>
+                                            <span class="badge bg-light text-dark border fw-bold" style="font-size: 0.72rem;">#{{ $index + 1 }}</span>
+                                        </div>
                                         <div>
-                                            <h6 class="fw-bold text-dark mb-1" style="font-size: 0.88rem;">
-                                                <i class="fa-solid fa-table-columns text-primary me-1"></i> Simulasi Proyeksi Stok 12 Bulan Maju: {{ $material->name }}
-                                            </h6>
-                                            <small class="text-muted d-block" style="font-size: 0.76rem;">
-                                                {{ $material->exp_note }}
-                                            </small>
-                                        </div>
-
-                                        <!-- KOTAK SIMULATOR ORDER INBOUND (REAL-TIME) -->
-                                        <div class="d-flex flex-wrap align-items-center gap-2 bg-white border border-secondary border-opacity-25 rounded px-3 py-2 shadow-sm">
-                                            <label class="fw-bold text-dark mb-0" style="font-size: 0.76rem;">
-                                                <i class="fa-solid fa-calculator text-success me-1"></i> Simulasi Tambah Stok Order:
-                                            </label>
-                                            <div class="input-group input-group-sm" style="width: 190px;">
-                                                <input type="number"
-                                                       min="0"
-                                                       step="1"
-                                                       class="form-control fw-bold text-end sim-order-input"
-                                                       placeholder="0"
-                                                       value="0">
-                                                <span class="input-group-text bg-light text-muted" style="font-size: 0.72rem;">{{ $material->satuan }}</span>
+                                            <div class="fw-bold text-dark" style="font-size: 0.92rem; line-height: 1.3;">
+                                                {{ $material->name }}
                                             </div>
-                                            <div class="border-start ps-2 ms-1" style="font-size: 0.74rem;">
-                                                <span class="text-muted d-block">Hasil Simulasi:</span>
-                                                <strong class="text-primary sim-result-summary">
-                                                    Habis: {{ $material->exp_depletion_label }} | Order: {{ $material->exp_order_label }}
-                                                </strong>
+                                            <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                                <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">
+                                                    {{ $material->category->name ?? '-' }}
+                                                </span>
+                                                <span class="badge bg-light text-muted border" style="font-size: 0.68rem;">
+                                                    {{ $material->exp_pattern }}
+                                                </span>
+                                                @if($material->exp_is_spiky)
+                                                    <span class="badge text-white" style="background-color: #7c3aed; font-size: 0.67rem;" title="{{ $material->exp_spike_ratio }}% pengeluaran {{ $baseYear }} terjadi dalam 1 bulan puncak">
+                                                        <i class="fa-solid fa-bolt me-1"></i>Lonjakan {{ $material->exp_spike_ratio }}%
+                                                    </span>
+                                                @endif
                                             </div>
                                         </div>
-                                    </div>
-
-                                    <!-- TABEL HORIZONTAL 12 BULAN MAJU -->
-                                    <div class="table-responsive rounded border border-secondary border-opacity-25 shadow-sm">
-                                        <table class="table-matrix">
-                                            <thead>
-                                                <tr>
-                                                    <th style="width: 140px; text-align: left; padding-left: 10px;">Indikator</th>
-                                                    @foreach($material->exp_matrix_cells as $cell)
-                                                        <th>{{ $cell['label'] }}</th>
-                                                    @endforeach
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    <td class="fw-bold text-start bg-light text-secondary" style="padding-left: 10px;">
-                                                        Acuan Keluar ({{ $baseYear }})
-                                                    </td>
-                                                    @foreach($material->exp_matrix_cells as $cell)
-                                                        <td class="text-muted {{ $cell['demand'] > 0 ? 'fw-semibold text-dark' : '' }}">
-                                                            {{ $cell['step'] === 0 ? 'Berjalan' : number_format($cell['demand'], 0, ',', '.') }}
-                                                        </td>
-                                                    @endforeach
-                                                </tr>
-                                                <tr>
-                                                    <td class="fw-bold text-start bg-light text-dark" style="padding-left: 10px;">
-                                                        Proyeksi Sisa Stok
-                                                    </td>
-                                                    @foreach($material->exp_matrix_cells as $cell)
-                                                        @php
-                                                            $cls = $cell['status'] === 'habis'
-                                                                ? 'cell-habis fw-bold'
-                                                                : ($cell['status'] === 'order' ? 'cell-order fw-bold' : 'cell-aman fw-semibold');
-                                                        @endphp
-                                                        <td class="{{ $cls }} sim-cell-stock" data-step="{{ $cell['step'] }}">
-                                                            {{ number_format($cell['ending_stock'], 0, ',', '.') }}
-                                                        </td>
-                                                    @endforeach
-                                                </tr>
-                                                <tr>
-                                                    <td class="fw-bold text-start bg-light text-secondary" style="padding-left: 10px;">
-                                                        Status Siklus
-                                                    </td>
-                                                    @foreach($material->exp_matrix_cells as $cell)
-                                                        @php
-                                                            $cls = $cell['status'] === 'habis'
-                                                                ? 'cell-habis'
-                                                                : ($cell['status'] === 'order' ? 'cell-order' : 'cell-aman');
-                                                        @endphp
-                                                        <td class="{{ $cls }} sim-cell-badge" data-step="{{ $cell['step'] }}">
-                                                            @if($cell['status'] === 'habis')
-                                                                <span class="badge bg-danger" style="font-size: 0.65rem;">HABIS</span>
-                                                            @elseif($cell['status'] === 'order')
-                                                                <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">ORDER H-3</span>
-                                                            @else
-                                                                <span class="text-success fw-bold" style="font-size: 0.7rem;">Aman</span>
-                                                            @endif
-                                                        </td>
-                                                    @endforeach
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    <div class="d-flex flex-wrap gap-3 mt-2 text-muted" style="font-size: 0.72rem;">
-                                        <span><span class="badge bg-success me-1">&nbsp;</span> <strong>Hijau:</strong> Stok Aman</span>
-                                        <span><span class="badge bg-warning text-dark me-1">&nbsp;</span> <strong>Kuning (ORDER H-3):</strong> Jendela 3 bulan sebelum stok habis (wajib ajukan order)</span>
-                                        <span><span class="badge bg-danger me-1">&nbsp;</span> <strong>Merah (HABIS):</strong> Stok tidak mencukupi kebutuhan bulan tersebut</span>
                                     </div>
                                 </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="text-center py-5 text-muted bg-white">
-                                <i class="fa-solid fa-flask-vial fs-2 mb-2 opacity-25"></i>
-                                <p class="mb-0 small">Tidak ada materiil dengan <code>rate_usage &gt; 0</code> yang sesuai dengan filter pencarian.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+
+                                <!-- TENGAH & KANAN: 5 KOTAK METRIK + STATUS -->
+                                <div class="col-12 col-xl-8">
+                                    <div class="row g-2 align-items-stretch">
+                                        <!-- 1. STOK GUDANG -->
+                                        <div class="col-6 col-sm-4 col-md-2">
+                                            <div class="metric-pill-box text-end">
+                                                <span class="metric-pill-label">Stok Gudang</span>
+                                                <span class="fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }} d-block" style="font-size: 0.88rem;">
+                                                    {{ number_format($material->current_stock, 0, ',', '.') }}
+                                                </span>
+                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->satuan }}</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- 2. TOTAL KELUAR 2026 -->
+                                        <div class="col-6 col-sm-4 col-md-2">
+                                            <div class="metric-pill-box text-end">
+                                                <span class="metric-pill-label">Keluar {{ $baseYear }}</span>
+                                                <span class="fw-bold text-dark d-block" style="font-size: 0.88rem;">
+                                                    {{ number_format($material->exp_total_year, 0, ',', '.') }}
+                                                </span>
+                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->exp_tx_count }} SPPM</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- 3. PUNCAK 2026 -->
+                                        <div class="col-6 col-sm-4 col-md-2">
+                                            <div class="metric-pill-box text-center">
+                                                <span class="metric-pill-label">Puncak {{ $baseYear }}</span>
+                                                @if($material->exp_peak_qty > 0)
+                                                    <span class="fw-bold text-dark d-block" style="font-size: 0.86rem;">
+                                                        {{ number_format($material->exp_peak_qty, 0, ',', '.') }}
+                                                    </span>
+                                                    <small class="text-secondary fw-semibold" style="font-size: 0.68rem;">{{ $material->exp_peak_label }}</small>
+                                                @else
+                                                    <span class="text-muted fw-bold d-block">-</span>
+                                                @endif
+                                            </div>
+                                        </div>
+
+                                        <!-- 4. ESTIMASI HABIS -->
+                                        <div class="col-6 col-sm-4 col-md-2">
+                                            <div class="metric-pill-box text-center">
+                                                <span class="metric-pill-label">Estimasi Habis</span>
+                                                <span class="fw-bold {{ $material->exp_status_code === 'kritis' ? 'text-danger' : 'text-dark' }} d-block" style="font-size: 0.85rem;">
+                                                    {{ $material->exp_depletion_label }}
+                                                </span>
+                                                @if($material->exp_shortage_qty > 0 && $material->current_stock > 0 && $material->exp_total_year > 0)
+                                                    <small class="text-danger fw-semibold" style="font-size: 0.68rem;">
+                                                        -{{ number_format($material->exp_shortage_qty, 0, ',', '.') }}
+                                                    </small>
+                                                @else
+                                                    <small class="text-muted" style="font-size: 0.68rem;">Pola {{ $baseYear }}</small>
+                                                @endif
+                                            </div>
+                                        </div>
+
+                                        <!-- 5. JADWAL WAJIB ORDER (H-3) -->
+                                        <div class="col-8 col-sm-5 col-md-2">
+                                            <div class="metric-pill-box text-center d-flex flex-column justify-content-center align-items-center">
+                                                <span class="metric-pill-label">Wajib Order (H-3)</span>
+                                                @if($material->exp_order_urgent)
+                                                    <span class="badge bg-danger px-2 py-1 mt-1" style="font-size: 0.7rem;">
+                                                        <i class="fa-solid fa-bell me-1"></i>{{ $material->exp_order_label }}
+                                                    </span>
+                                                @else
+                                                    <span class="badge bg-white text-primary border border-primary px-2 py-1 mt-1" style="font-size: 0.7rem;">
+                                                        <i class="fa-regular fa-calendar-check me-1"></i>{{ $material->exp_order_label }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        </div>
+
+                                        <!-- 6. STATUS -->
+                                        <div class="col-4 col-sm-3 col-md-2">
+                                            <div class="metric-pill-box text-center d-flex flex-column justify-content-center align-items-center">
+                                                <span class="metric-pill-label">Status</span>
+                                                <span class="badge {{ $material->exp_badge_class }} px-2 py-1 text-uppercase mt-1" style="font-size: 0.7rem;">
+                                                    {{ $material->exp_status_code }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- BODY COLLAPSE DI DALAM CARD YANG SAMA: MATRIKS 12 BULAN MAJU + SIMULATOR -->
+                        <div class="collapse exp-matrix-collapse" id="{{ $collapseId }}">
+                            <div class="exp-card-collapse-body sim-container" data-sim='@json($material->sim_payload)'>
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                                    <div>
+                                        <h6 class="fw-bold text-dark mb-1" style="font-size: 0.86rem;">
+                                            <i class="fa-solid fa-table-columns text-primary me-1"></i> Simulasi Proyeksi Stok 12 Bulan Maju
+                                        </h6>
+                                        <small class="text-muted d-block" style="font-size: 0.76rem;">
+                                            {{ $material->exp_note }}
+                                        </small>
+                                    </div>
+
+                                    <!-- KOTAK SIMULATOR ORDER INBOUND (REAL-TIME) -->
+                                    <div class="d-flex flex-wrap align-items-center gap-2 bg-white border border-secondary border-opacity-25 rounded px-3 py-2 shadow-sm">
+                                        <label class="fw-bold text-dark mb-0" style="font-size: 0.75rem;">
+                                            <i class="fa-solid fa-calculator text-success me-1"></i> Simulasi Tambah Stok Order:
+                                        </label>
+                                        <div class="input-group input-group-sm" style="width: 185px;">
+                                            <input type="number"
+                                                   min="0"
+                                                   step="1"
+                                                   class="form-control fw-bold text-end sim-order-input"
+                                                   placeholder="0"
+                                                   value="0">
+                                            <span class="input-group-text bg-light text-muted" style="font-size: 0.72rem;">{{ $material->satuan }}</span>
+                                        </div>
+                                        <div class="border-start ps-2 ms-1" style="font-size: 0.74rem;">
+                                            <span class="text-muted d-block">Hasil Simulasi:</span>
+                                            <strong class="text-primary sim-result-summary">
+                                                Habis: {{ $material->exp_depletion_label }} | Order: {{ $material->exp_order_label }}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- TABEL HORIZONTAL 12 BULAN MAJU -->
+                                <div class="table-responsive rounded border border-secondary border-opacity-25 shadow-sm">
+                                    <table class="table-matrix">
+                                        <thead>
+                                            <tr>
+                                                <th style="width: 140px; text-align: left; padding-left: 10px;">Indikator</th>
+                                                @foreach($material->exp_matrix_cells as $cell)
+                                                    <th>{{ $cell['label'] }}</th>
+                                                @endforeach
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td class="fw-bold text-start bg-light text-secondary" style="padding-left: 10px;">
+                                                    Acuan Keluar ({{ $baseYear }})
+                                                </td>
+                                                @foreach($material->exp_matrix_cells as $cell)
+                                                    <td class="text-muted {{ $cell['demand'] > 0 ? 'fw-semibold text-dark' : '' }}">
+                                                        {{ $cell['step'] === 0 ? 'Berjalan' : number_format($cell['demand'], 0, ',', '.') }}
+                                                    </td>
+                                                @endforeach
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold text-start bg-light text-dark" style="padding-left: 10px;">
+                                                    Proyeksi Sisa Stok
+                                                </td>
+                                                @foreach($material->exp_matrix_cells as $cell)
+                                                    @php
+                                                        $cls = $cell['status'] === 'habis'
+                                                            ? 'cell-habis fw-bold'
+                                                            : ($cell['status'] === 'order' ? 'cell-order fw-bold' : 'cell-aman fw-semibold');
+                                                    @endphp
+                                                    <td class="{{ $cls }} sim-cell-stock" data-step="{{ $cell['step'] }}">
+                                                        {{ number_format($cell['ending_stock'], 0, ',', '.') }}
+                                                    </td>
+                                                @endforeach
+                                            </tr>
+                                            <tr>
+                                                <td class="fw-bold text-start bg-light text-secondary" style="padding-left: 10px;">
+                                                    Status Siklus
+                                                </td>
+                                                @foreach($material->exp_matrix_cells as $cell)
+                                                    @php
+                                                        $cls = $cell['status'] === 'habis'
+                                                            ? 'cell-habis'
+                                                            : ($cell['status'] === 'order' ? 'cell-order' : 'cell-aman');
+                                                    @endphp
+                                                    <td class="{{ $cls }} sim-cell-badge" data-step="{{ $cell['step'] }}">
+                                                        @if($cell['status'] === 'habis')
+                                                            <span class="badge bg-danger" style="font-size: 0.65rem;">HABIS</span>
+                                                        @elseif($cell['status'] === 'order')
+                                                            <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">ORDER H-3</span>
+                                                        @else
+                                                            <span class="text-success fw-bold" style="font-size: 0.7rem;">Aman</span>
+                                                        @endif
+                                                    </td>
+                                                @endforeach
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                <div class="d-flex flex-wrap gap-3 mt-2 text-muted" style="font-size: 0.72rem;">
+                                    <span><span class="badge bg-success me-1">&nbsp;</span> <strong>Hijau:</strong> Stok Aman</span>
+                                    <span><span class="badge bg-warning text-dark me-1">&nbsp;</span> <strong>Kuning (ORDER H-3):</strong> Jendela 3 bulan sebelum stok habis (wajib ajukan order)</span>
+                                    <span><span class="badge bg-danger me-1">&nbsp;</span> <strong>Merah (HABIS):</strong> Stok tidak mencukupi kebutuhan bulan tersebut</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     @endif
 </div>
 @endsection
