@@ -434,11 +434,11 @@
                                                 <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">
                                                     {{ $material->exp_pattern }}
                                                 </span>
-                                                @if($material->exp_is_spiky)
+                                                {{-- @if($material->exp_is_spiky)
                                                     <span class="badge text-white" style="background-color: #7c3aed; font-size: 0.69rem;" title="{{ $material->exp_spike_ratio }}% pengeluaran {{ $baseYear }} terjadi dalam 1 bulan puncak">
                                                         <i class="fa-solid fa-bolt me-1"></i>Lonjakan {{ $material->exp_spike_ratio }}%
                                                     </span>
-                                                @endif
+                                                @endif --}}
                                             </div>
                                         </div>
                                     </div>
