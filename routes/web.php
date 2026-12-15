@@ -11,7 +11,7 @@ use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\InboundController;
 use App\Http\Controllers\OutboundController;
-USe App\Http\Controllers\DestinationController;
+use App\Http\Controllers\DestinationController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportAdjustmentController;
 use App\Http\Controllers\RateController;
@@ -158,7 +158,7 @@ Route::middleware(['auth', 'single.session', 'update.last.seen'])->group(functio
         });
 
         // Menu Ketahanan Stok Gudang
-        Route::get('/reports/ketahanan', [\App\Http\Controllers\KetahananController::class, 'index'])->name('reports.ketahanan');
+        Route::get('/ketahanan', [\App\Http\Controllers\KetahananController::class, 'index'])->name('ketahanan.index');
         
     });
 

@@ -34,7 +34,7 @@
 <!-- KARTU RINGKASAN STATUS KETAHANAN -->
 <div class="row g-3 mb-4">
     <div class="col-6 col-lg-3">
-        <a href="{{ route('reports.ketahanan', array_filter(['category_id' => $categoryId, 'search' => $search])) }}"
+        <a href="{{ route('ketahanan.index', array_filter(['category_id' => $categoryId, 'search' => $search])) }}"
            class="stat-card p-3 shadow-sm {{ !$statusFilter ? 'border-primary active-filter' : '' }}">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
@@ -50,7 +50,7 @@
     </div>
 
     <div class="col-6 col-lg-3">
-        <a href="{{ route('reports.ketahanan', array_filter(['status' => 'kritis', 'category_id' => $categoryId, 'search' => $search])) }}"
+        <a href="{{ route('ketahanan.index', array_filter(['status' => 'kritis', 'category_id' => $categoryId, 'search' => $search])) }}"
            class="stat-card p-3 shadow-sm {{ $statusFilter === 'kritis' ? 'border-danger active-filter' : '' }}">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
@@ -66,7 +66,7 @@
     </div>
 
     <div class="col-6 col-lg-3">
-        <a href="{{ route('reports.ketahanan', array_filter(['status' => 'waspada', 'category_id' => $categoryId, 'search' => $search])) }}"
+        <a href="{{ route('ketahanan.index', array_filter(['status' => 'waspada', 'category_id' => $categoryId, 'search' => $search])) }}"
            class="stat-card p-3 shadow-sm {{ $statusFilter === 'waspada' ? 'border-warning active-filter' : '' }}">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
@@ -82,7 +82,7 @@
     </div>
 
     <div class="col-6 col-lg-3">
-        <a href="{{ route('reports.ketahanan', array_filter(['status' => 'aman', 'category_id' => $categoryId, 'search' => $search])) }}"
+        <a href="{{ route('ketahanan.index', array_filter(['status' => 'aman', 'category_id' => $categoryId, 'search' => $search])) }}"
            class="stat-card p-3 shadow-sm {{ $statusFilter === 'aman' ? 'border-success active-filter' : '' }}">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
@@ -100,7 +100,7 @@
 
 <!-- TABEL PEMANTAUAN KETAHANAN -->
 <div class="form-card shadow-sm p-4 mb-4">
-    <form action="{{ route('reports.ketahanan') }}" method="GET" class="row g-2 align-items-center mb-3">
+    <form action="{{ route('ketahanan.index') }}" method="GET" class="row g-2 align-items-center mb-3">
         <div class="col-12 col-md-3">
             <select name="category_id" class="form-select form-select-sm" onchange="this.form.submit()">
                 <option value="">-- Semua Kategori --</option>
@@ -127,7 +127,7 @@
         </div>
         @if($search || $categoryId || $statusFilter)
             <div class="col-12 col-md-2 text-md-end">
-                <a href="{{ route('reports.ketahanan') }}" class="btn btn-sm btn-outline-secondary w-100">
+                <a href="{{ route('ketahanan.index') }}" class="btn btn-sm btn-outline-secondary w-100">
                     <i class="fa-solid fa-rotate-left me-1"></i> Reset
                 </a>
             </div>
