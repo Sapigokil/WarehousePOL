@@ -242,7 +242,6 @@
                                     $hasChildren = $detail->material->children()->count() > 0;
                                     $isJmlx = ($detail->material->jmlxinduk ?? 0) == 1;
 
-                                    // Ambil daftar rentang seri dari InStock batch 1 (Pola Outbound Murni), fallback ke InDetail
                                     $batch1Stocks = $firstBatchLog
                                         ? $firstBatchLog->stocks->where('material_id', $detail->material_id)->whereNotNull('serial_start')->values()
                                         : collect();
@@ -297,7 +296,7 @@
                                                         <div class="serial-range-row" data-ridx="{{ $rIdx }}">
                                                             <input type="text" name="items[{{ $index }}][sppm_serials][{{ $rIdx }}][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:0.7rem; padding:2px; max-width:42px;" value="{{ $rng['prefix'] ?? '' }}" placeholder="Kd">
                                                             <input type="text" name="items[{{ $index }}][sppm_serials][{{ $rIdx }}][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:0.7rem; padding:2px 4px;" value="{{ !empty($rng['start']) ? str_pad($rng['start'], 9, '0', STR_PAD_LEFT) : '' }}" placeholder="Awal">
-                                                            <input type="text" name="items[{{ $index }}][sppm_serials][{{ $rIdx }}][end]" class="form-control form-control-sm serial-end-input format-seri" style="font-size:0.7rem; padding:2px 4px;" value="{{ !empty($rng['end']) ? str_pad($rng['end'], 9, '0', STR_PAD_LEFT) : '' }}" placeholder="Akhir">
+                                                            <input type="text" name="items[{{ $index }}][sppm_serials][{{ $rIdx }}][end]" class="form-control form-control-sm serial-end-input format-seri" data-manual="{{ !empty($rng['end']) ? 'true' : 'false' }}" style="font-size:0.7rem; padding:2px 4px;" value="{{ !empty($rng['end']) ? str_pad($rng['end'], 9, '0', STR_PAD_LEFT) : '' }}" placeholder="Akhir">
                                                             <span class="sub-range-qty-badge" title="Jumlah seri pada rentang ini">0</span>
                                                             @if($rIdx > 0)
                                                                 <button type="button" class="btn btn-link text-danger p-0 btn-remove-serial-range" title="Hapus Rentang"><i class="fa-solid fa-xmark" style="font-size:0.75rem;"></i></button>
@@ -401,7 +400,7 @@
                                                                 <div class="serial-range-row" data-ridx="0">
                                                                     <input type="text" name="items[{{ $index }}][real_serials][0][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:0.65rem; padding:2px; max-width:36px;" placeholder="Kd">
                                                                     <input type="text" name="items[{{ $index }}][real_serials][0][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:0.65rem; padding:2px 3px;" placeholder="Awal">
-                                                                    <input type="text" name="items[{{ $index }}][real_serials][0][end]" class="form-control form-control-sm serial-end-input format-seri" style="font-size:0.65rem; padding:2px 3px;" placeholder="Akhir">
+                                                                    <input type="text" name="items[{{ $index }}][real_serials][0][end]" class="form-control form-control-sm serial-end-input format-seri" data-manual="false" style="font-size:0.65rem; padding:2px 3px;" placeholder="Akhir">
                                                                     <span class="sub-range-qty-badge">0</span>
                                                                 </div>
                                                             </div>
@@ -617,6 +616,51 @@
     }
 
     /**
+     * Auto-fill Seri Akhir berdasarkan Seri Awal dan sisa kuota yang belum terpakai di rentang lain
+     */
+    function autoFillEndSerial(targetRow, index, group) {
+        const listEl = document.getElementById(`${group}-ranges-list-${index}`);
+        const qtyInput = document.getElementById(group === 'sppm' ? `target_${index}` : `received_${index}`);
+        if (!listEl || !qtyInput || !targetRow) return;
+
+        const startInput = targetRow.querySelector('.serial-start-input');
+        const endInput = targetRow.querySelector('.serial-end-input');
+        if (!startInput || !endInput) return;
+
+        // Jangan timpa jika user sudah mengubah seri akhir secara manual
+        if (endInput.dataset.manual === 'true') return;
+
+        const startRaw = startInput.value.replace(/\D/g, '');
+        if (startRaw === '') {
+            endInput.value = '';
+            return;
+        }
+
+        const expectedQty = parseInt(qtyInput.value) || 0;
+        let usedByOtherRows = 0;
+
+        listEl.querySelectorAll('.serial-range-row').forEach(row => {
+            if (row === targetRow) return;
+            const sRaw = row.querySelector('.serial-start-input')?.value.replace(/\D/g, '') || '';
+            const eRaw = row.querySelector('.serial-end-input')?.value.replace(/\D/g, '') || '';
+            if (sRaw !== '' && eRaw !== '') {
+                const sNum = parseInt(sRaw, 10);
+                const eNum = parseInt(eRaw, 10);
+                if (eNum >= sNum) {
+                    usedByOtherRows += (eNum - sNum) + 1;
+                }
+            }
+        });
+
+        const remainingQty = expectedQty - usedByOtherRows;
+        if (remainingQty > 0) {
+            const startNum = parseInt(startRaw, 10);
+            const autoEndNum = startNum + remainingQty - 1;
+            endInput.value = applyVisualFormat(autoEndNum);
+        }
+    }
+
+    /**
      * Menghitung Qty per sub-baris rentang seri & mencocokkan totalnya dengan Qty Barang
      */
     function evaluateSerialGroup(index, group) {
@@ -750,8 +794,16 @@
                 sisaSpan.style.color = (sisa === 0) ? '#16a34a' : '#dc2626';
             }
 
-            evaluateSerialGroup(index, 'sppm');
-            evaluateSerialGroup(index, 'real');
+            // Perbarui seri akhir otomatis untuk baris yang belum diedit manual
+            ['sppm', 'real'].forEach(group => {
+                const listEl = document.getElementById(`${group}-ranges-list-${index}`);
+                if (listEl) {
+                    listEl.querySelectorAll('.serial-range-row').forEach(row => {
+                        autoFillEndSerial(row, index, group);
+                    });
+                }
+                evaluateSerialGroup(index, group);
+            });
         }
     }
 
@@ -818,7 +870,7 @@
         });
     }
 
-    function createSerialRangeRowHtml(index, group, rIdx, prefixVal = '', startVal = '', endVal = '') {
+    function createSerialRangeRowHtml(index, group, rIdx, prefixVal = '', startVal = '', endVal = '', isManualEnd = false) {
         const fieldKey = group === 'sppm' ? 'sppm_serials' : 'real_serials';
         const fontSize = group === 'sppm' ? '0.7rem' : '0.65rem';
         const maxWidth = group === 'sppm' ? '42px' : '36px';
@@ -830,7 +882,7 @@
             <div class="serial-range-row" data-ridx="${rIdx}">
                 <input type="text" name="items[${index}][${fieldKey}][${rIdx}][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:${fontSize}; padding:2px; max-width:${maxWidth};" value="${prefixVal}" placeholder="Kd">
                 <input type="text" name="items[${index}][${fieldKey}][${rIdx}][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:${fontSize}; padding:2px 4px;" value="${startVal}" placeholder="Awal">
-                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][end]" class="form-control form-control-sm serial-end-input format-seri" style="font-size:${fontSize}; padding:2px 4px;" value="${endVal}" placeholder="Akhir">
+                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][end]" class="form-control form-control-sm serial-end-input format-seri" data-manual="${isManualEnd ? 'true' : 'false'}" style="font-size:${fontSize}; padding:2px 4px;" value="${endVal}" placeholder="Akhir">
                 <span class="sub-range-qty-badge" title="Jumlah seri pada rentang ini">0</span>
                 ${removeBtn}
             </div>
@@ -861,7 +913,28 @@
             if (isRealQty) { e.target.dataset.edited = "true"; }
         }
 
-        if (e.target.classList.contains('serial-start-input') || e.target.classList.contains('serial-end-input') || e.target.classList.contains('serial-prefix-input')) {
+        // Input Seri Awal -> Auto-fill Seri Akhir berdasarkan sisa kuota
+        if (e.target.classList.contains('serial-start-input')) {
+            const box = e.target.closest('.serial-box-wrapper');
+            const row = e.target.closest('.serial-range-row');
+            if (box && row) {
+                autoFillEndSerial(row, box.dataset.index, box.dataset.serialGroup);
+                evaluateSerialGroup(box.dataset.index, box.dataset.serialGroup);
+            }
+        }
+
+        // Input Seri Akhir manual -> Tandai manual (atau reset ke otomatis jika dikosongkan)
+        if (e.target.classList.contains('serial-end-input')) {
+            const rawEnd = e.target.value.replace(/\D/g, '');
+            e.target.dataset.manual = rawEnd === '' ? 'false' : 'true';
+
+            const box = e.target.closest('.serial-box-wrapper');
+            if (box) {
+                evaluateSerialGroup(box.dataset.index, box.dataset.serialGroup);
+            }
+        }
+
+        if (e.target.classList.contains('serial-prefix-input')) {
             const box = e.target.closest('.serial-box-wrapper');
             if (box) {
                 evaluateSerialGroup(box.dataset.index, box.dataset.serialGroup);
@@ -890,7 +963,7 @@
             if (listEl) {
                 const nextRIdx = listEl.querySelectorAll('.serial-range-row').length;
                 const firstPrefix = listEl.querySelector('.serial-prefix-input')?.value || '';
-                listEl.insertAdjacentHTML('beforeend', createSerialRangeRowHtml(idx, group, nextRIdx, firstPrefix, '', ''));
+                listEl.insertAdjacentHTML('beforeend', createSerialRangeRowHtml(idx, group, nextRIdx, firstPrefix, '', '', false));
                 evaluateSerialGroup(idx, group);
             }
             return;
@@ -931,10 +1004,12 @@
 
             const sourceRanges = [];
             firstBox.querySelectorAll('.serial-range-row').forEach(r => {
+                const endVal = r.querySelector('.serial-end-input')?.value || '';
                 sourceRanges.push({
                     prefix: r.querySelector('.serial-prefix-input')?.value || '',
                     start: r.querySelector('.serial-start-input')?.value || '',
-                    end: r.querySelector('.serial-end-input')?.value || '',
+                    end: endVal,
+                    isManualEnd: endVal.replace(/\D/g, '') !== '',
                 });
             });
 
@@ -943,7 +1018,7 @@
                 const listEl = document.getElementById(`sppm-ranges-list-${targetIdx}`);
                 if (listEl) {
                     listEl.innerHTML = sourceRanges.map((rng, rIdx) =>
-                        createSerialRangeRowHtml(targetIdx, 'sppm', rIdx, rng.prefix, rng.start, rng.end)
+                        createSerialRangeRowHtml(targetIdx, 'sppm', rIdx, rng.prefix, rng.start, rng.end, rng.isManualEnd)
                     ).join('');
                     evaluateSerialGroup(targetIdx, 'sppm');
                 }
