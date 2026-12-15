@@ -230,7 +230,7 @@ class InboundController extends Controller
                 $realStart = isset($item['serial_start']) ? (int) str_replace('.', '', $item['serial_start']) : null;
                 $realEnd = isset($item['serial_end']) ? (int) str_replace('.', '', $item['serial_end']) : null;
 
-                // --- PERBAIKAN: Selalu simpan Detail untuk menampilkan semua list material di view ---
+                // Selalu simpan Detail untuk menampilkan semua list material di view
                 InDetail::create([
                     'in_sppm_id'        => $sppm->id,
                     'material_id'       => $item['material_id'],
@@ -297,7 +297,6 @@ class InboundController extends Controller
         
         // Ambil current mode dari request
         $currentMode = $request->input('inbound_mode', 'mode-1');
-        $oldDate = $sppm->sppm_date;
 
         // 1. VALIDASI INPUT TERLINDUNGI
         if ($currentMode === 'mode-2') {
@@ -307,16 +306,18 @@ class InboundController extends Controller
             ]);
         } else {
             $request->validate([
-                'sppm_no'      => 'required|string|max:255|unique:in_sppms,sppm_no,' . $sppm->id,
-                'sppm_date'    => 'required|date',
-                'warehouse_id' => 'required|exists:warehouses,id',
-                'file_lampiran'=> 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
-                'items'        => 'required|array',
+                'sppm_no'              => 'required|string|max:255|unique:in_sppms,sppm_no,' . $sppm->id,
+                'sppm_date'            => 'required|date',
+                'warehouse_id'         => 'required|exists:warehouses,id',
+                'material_category_id' => 'required|exists:material_categories,id',
+                'file_lampiran'        => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
+                'items'                => 'required|array',
             ], [
-                'sppm_no.required'   => 'Nomor SPPM wajib diisi.',
-                'sppm_no.unique'     => 'Nomor SPPM sudah digunakan oleh dokumen lain.',
-                'sppm_date.required' => 'Tanggal SPPM wajib diisi.',
-                'items.required'     => 'Rincian item barang wajib diisi.'
+                'sppm_no.required'              => 'Nomor SPPM wajib diisi.',
+                'sppm_no.unique'                => 'Nomor SPPM sudah digunakan oleh dokumen lain.',
+                'sppm_date.required'            => 'Tanggal SPPM wajib diisi.',
+                'material_category_id.required' => 'Kategori komoditas wajib dipilih.',
+                'items.required'                => 'Rincian item barang wajib diisi.'
             ]);
         }
 
@@ -429,7 +430,7 @@ class InboundController extends Controller
         }
 
         // ==========================================
-        // EKSEKUSI PENYIMPANAN MODE-1 (KOREKSI SPPM)
+        // EKSEKUSI PENYIMPANAN MODE-1 (KOREKSI / REVISI SPPM)
         // ==========================================
         $lampiranPath = $sppm->file_lampiran;
         if ($request->hasFile('file_lampiran')) {
@@ -452,6 +453,14 @@ class InboundController extends Controller
         if ($sppm->sppm_date != $request->sppm_date) {
             $oldChanges['Tanggal SPPM'] = $sppm->sppm_date;
             $newChanges['Tanggal SPPM'] = $request->sppm_date;
+        }
+        if ($sppm->warehouse_id != $request->warehouse_id) {
+            $oldChanges['Gudang'] = $sppm->warehouse->name ?? $sppm->warehouse_id;
+            $newChanges['Gudang'] = Warehouse::find($request->warehouse_id)->name ?? $request->warehouse_id;
+        }
+        if ($sppm->material_category_id != $request->material_category_id) {
+            $oldChanges['Kategori'] = $sppm->category->name ?? $sppm->material_category_id;
+            $newChanges['Kategori'] = MaterialCategory::find($request->material_category_id)->name ?? $request->material_category_id;
         }
         if ($sppm->file_lampiran != $lampiranPath) {
             $oldChanges['Lampiran'] = $sppm->file_lampiran ? 'Ada Lampiran' : 'Kosong';
@@ -482,26 +491,30 @@ class InboundController extends Controller
             
             // 1. Update Header SPPM
             $sppm->update([
-                'sppm_no'      => $request->sppm_no,
-                'sppm_date'    => $request->sppm_date,
-                'warehouse_id' => $request->warehouse_id,
-                'notes'        => $request->notes_manifes,
-                'file_lampiran'=> $lampiranPath, 
-                'updated_by'   => auth()->id()
+                'sppm_no'              => $request->sppm_no,
+                'sppm_date'            => $request->sppm_date,
+                'warehouse_id'         => $request->warehouse_id,
+                'material_category_id' => $request->material_category_id,
+                'notes'                => $request->notes_manifes,
+                'file_lampiran'        => $lampiranPath, 
+                'updated_by'           => auth()->id()
             ]);
+
+            $firstLog = $sppm->logs()->where('batch_number', 1)->first();
+            $submittedMaterialIds = [];
 
             // 2. Update / Sinkronisasi Detail & InStock
             foreach ($request->items as $key => $item) {
+                $matId = $item['material_id'] ?? $key;
+                $submittedMaterialIds[] = $matId;
+
                 if (isset($item['target_qty'])) {
-                    
-                    $matId     = $item['material_id'] ?? $key;
                     $targetQty = (int) $item['target_qty'];
 
                     $sppmPrefix = $item['sppm_serial_prefix'] ?? $item['serial_prefix'] ?? null;
                     $sppmStart  = isset($item['sppm_serial_start']) ? (int) str_replace('.', '', $item['sppm_serial_start']) : (isset($item['serial_start']) ? (int) str_replace('.', '', $item['serial_start']) : null);
                     $sppmEnd    = isset($item['sppm_serial_end']) ? (int) str_replace('.', '', $item['sppm_serial_end']) : (isset($item['serial_end']) ? (int) str_replace('.', '', $item['serial_end']) : null);
 
-                    // --- SIMPAN/UPDATE SEMUA KE IN_DETAILS ---
                     InDetail::updateOrCreate(
                         ['in_sppm_id' => $sppm->id, 'material_id' => $matId],
                         [
@@ -515,8 +528,6 @@ class InboundController extends Controller
                         ]
                     );
 
-                    $firstLog = $sppm->logs()->where('batch_number', 1)->first();
-                    
                     if ($firstLog) {
                         if ($targetQty > 0) {
                             InStock::updateOrCreate(
@@ -533,6 +544,17 @@ class InboundController extends Controller
                         }
                     }
                 }
+            }
+
+            // Hapus detail & stok lama jika ada baris yang dihapus atau kategori berubah saat revisi
+            InDetail::where('in_sppm_id', $sppm->id)
+                ->whereNotIn('material_id', $submittedMaterialIds)
+                ->delete();
+
+            if ($firstLog) {
+                InStock::where('in_log_id', $firstLog->id)
+                    ->whereNotIn('material_id', $submittedMaterialIds)
+                    ->delete();
             }
 
             // Bersihkan cache Buku Alokasi untuk SPPM ini agar otomatis ter-sync ulang
@@ -745,7 +767,7 @@ class InboundController extends Controller
             $sheet->getStyle($colString($col) . '1')->getFont()->setBold(true);
             $sheet->getStyle($colString($col) . "1:" . $colString($col) . $headerRows)
                   ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
-                  ->getStartColor()->setARGB('FFF8F9FA'); // Background light gray
+                  ->getStartColor()->setARGB('FFF8F9FA');
             $col++;
         }
 
@@ -758,7 +780,7 @@ class InboundController extends Controller
         $sheet->getStyle($colString($startColBarang) . '1')->getFont()->setBold(true);
         $sheet->getStyle($colString($startColBarang) . '1')
               ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
-              ->getStartColor()->setARGB('FFD1E7DD'); // Background light green
+              ->getStartColor()->setARGB('FFD1E7DD');
 
         // Kolom Harga Satuan di Ujung Kanan
         $colHarga = $endColBarang + 1;
@@ -778,7 +800,6 @@ class InboundController extends Controller
             $anakCount = $mat->children->count();
             
             if ($anakCount > 0) {
-                // Parent memiliki Anak
                 $sheet->setCellValue($colString($subCol) . '2', strtoupper($mat->name));
                 $sheet->mergeCells($colString($subCol) . '2:' . $colString($subCol + $anakCount - 1) . '2');
                 $sheet->getStyle($colString($subCol) . '2')->getFont()->setBold(true);
@@ -786,7 +807,6 @@ class InboundController extends Controller
                       ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
                       ->getStartColor()->setARGB('FFBADCE3'); 
 
-                // Tulis nama Anak-anaknya di Baris 3
                 $childCol = $subCol;
                 foreach ($mat->children as $child) {
                     $sheet->setCellValue($colString($childCol) . '3', $child->name);
@@ -799,11 +819,9 @@ class InboundController extends Controller
                 $subCol += $anakCount;
 
             } else {
-                // Parent Tunggal (Tanpa Anak)
                 $sheet->setCellValue($colString($subCol) . '2', strtoupper($mat->name));
                 
                 if ($hasChildren) {
-                    // Merge sampai baris 3 jika sheet ini memiliki baris ke-3
                     $sheet->mergeCells($colString($subCol) . '2:' . $colString($subCol) . '3');
                 }
                 
@@ -827,13 +845,12 @@ class InboundController extends Controller
         $sheet->setCellValue('E' . $rowDummy, 'H. 01.300.001 - 01.400.000');
         $sheet->setCellValue('F' . $rowDummy, 'BAPPM-001');
 
-        $colData = 7; // Dimulai dari Kolom G
+        $colData = 7;
         foreach ($flatMaterials as $mat) {
             $sheet->setCellValue($colString($colData) . $rowDummy, '500'); 
             $colData++;
         }
         
-        // Harga Dummy
         $sheet->setCellValue($colString($colData) . $rowDummy, '150000'); 
 
         $maxColAlpha = $colString($colHarga);
@@ -841,15 +858,12 @@ class InboundController extends Controller
         // =================================================================
         // FORMATTING (AUTO SIZE & BORDERS)
         // =================================================================
-        // Borders
         $sheet->getStyle("A1:{$maxColAlpha}{$rowDummy}")->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
         
-        // AutoSize
         foreach (range(1, $colHarga) as $columnID) {
             $sheet->getColumnDimension($colString($columnID))->setAutoSize(true);
         }
         
-        // Wrap Text Header Surat (Kolom B dan C) dan Kolom Harga
         $sheet->getStyle("B1:C1")->getAlignment()->setWrapText(true);
         $sheet->getStyle("{$maxColAlpha}1")->getAlignment()->setWrapText(true);
 
@@ -891,28 +905,21 @@ class InboundController extends Controller
      */
     public function fixOldDataInbound()
     {
-        // Proteksi agar hanya role tertentu yang bisa mengakses script ini
         if (!auth()->user()->can('Setting Menu')) {
             abort(403, 'Anda tidak memiliki otorisasi untuk mengeksekusi script ini.');
         }
 
         \Illuminate\Support\Facades\DB::beginTransaction();
         try {
-            // Ambil semua dokumen SPPM beserta detailnya
             $sppms = \App\Models\InSppm::with('details')->get();
             $insertedCount = 0;
 
             foreach ($sppms as $sppm) {
                 $categoryId = $sppm->material_category_id;
-
-                // Ambil semua materiil (induk dan anak) yang berada di bawah kategori dokumen ini
                 $materials = \App\Models\Material::where('material_category_id', $categoryId)->get();
-                
-                // Kumpulkan ID materiil yang sudah ada di dokumen ini
                 $existingMaterialIds = $sppm->details->pluck('material_id')->toArray();
 
                 foreach ($materials as $material) {
-                    // Jika materiil dari Master belum ada di dokumen SPPM lama ini, suntikkan!
                     if (!in_array($material->id, $existingMaterialIds)) {
                         \App\Models\InDetail::create([
                             'in_sppm_id'         => $sppm->id,

@@ -1,5 +1,5 @@
 @extends('layouts.app')
-@section('title', isset($inbound) ? 'Realisasi Kedatangan SPPM' : 'Input SPPM Baru')
+@section('title', isset($inbound) ? 'Revisi / Realisasi Kedatangan SPPM' : 'Input SPPM Baru')
 
 @push('styles')
 <style>
@@ -37,13 +37,16 @@
 @php
     $maxBatches = 3; 
     $currentBatch = isset($inbound) ? $inbound->logs->count() + 1 : 1;
+    $settingInboundMode = \App\Models\Setting::where('key', 'inbound_mode')->value('value') ?? 'mode-1';
+    $maxBatch = \App\Models\Setting::where('key', 'max_batch')->value('value') ?? 5;
+    $activeInboundMode = isset($inbound) ? ($inboundMode ?? 'mode-1') : $settingInboundMode;
 @endphp
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h5 class="fw-bold mb-0">
             <i class="fa-solid fa-file-signature text-theme me-2"></i>
-            {{ isset($inbound) ? 'Realisasi Kedatangan SPPM' : 'Registrasi Surat Perintah Pengiriman' }}
+            {{ isset($inbound) ? 'Edit / Revisi Data SPPM' : 'Registrasi Surat Perintah Pengiriman' }}
         </h5>
     </div>
     <a href="{{ route('inbound.index') }}" class="btn btn-sm btn-light border fw-semibold px-3"><i class="fa-solid fa-arrow-left me-1"></i> Kembali</a>
@@ -73,8 +76,7 @@
     @csrf
     @if(isset($inbound)) @method('PUT') @endif
 
-    {{-- <input type="hidden" name="inbound_mode" id="inbound_mode_value" value="{{ old('inbound_mode', $inboundMode) }}"> --}}
-    <input type="hidden" name="inbound_mode" value="{{ $inboundMode ?? 'mode-1' }}">
+    <input type="hidden" name="inbound_mode" id="inbound_mode_value" value="{{ old('inbound_mode', $activeInboundMode) }}">
 
     <div class="row">
         <!-- HEADER (INFORMASI DOKUMEN & GUDANG) -->
@@ -82,62 +84,49 @@
             <div class="form-card p-4 shadow-sm">
                 <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
                     <h6 class="form-header-title m-0"><i class="fa-solid fa-folder me-1"></i> Informasi Dokumen</h6>
-                    <!-- REVISI HEADER MODE CONTROL -->
-                    @php
-                        $inboundMode = \App\Models\Setting::where('key', 'inbound_mode')->value('value') ?? 'mode-1';
-                        $maxBatch = \App\Models\Setting::where('key', 'max_batch')->value('value') ?? 5;
-                    @endphp
-
+                    
                     <div class="d-flex align-items-center gap-2 bg-light px-3 py-1 rounded border">
                         <span class="small fw-bold text-secondary text-uppercase" style="font-size: 0.7rem;">Mode Parsial</span>
                         
                         <input type="checkbox" 
                             class="form-check-input-custom" 
                             id="toggle-mode-checkbox" 
-                            {{ $inboundMode !== 'mode-3' ? 'disabled' : '' }}
-                            {{ old('inbound_mode', isset($inbound) && $inbound->mode == 'mode-2' ? 'mode-2' : $inboundMode) === 'mode-2' ? 'checked' : '' }}>
+                            {{ $activeInboundMode !== 'mode-3' ? 'disabled' : '' }}
+                            {{ old('inbound_mode', isset($inbound) && $inbound->status == 'partial' ? 'mode-2' : $activeInboundMode) === 'mode-2' ? 'checked' : '' }}>
                     </div>
                 </div>
                 
                 <div class="row">
                     <div class="col-12 col-sm-6 col-md-4 col-xl-2 mb-3">
                         <label class="field-label">Nomor SPPM</label>
-                        <input type="text" name="sppm_no" class="form-control custom-input w-100" value="{{ old('sppm_no', isset($inbound) ? $inbound->sppm_no : '') }}" required {{ isset($inbound) ? 'readonly' : '' }} placeholder="SPPM/001/VI/2026/KORLANTAS">
+                        <input type="text" name="sppm_no" class="form-control custom-input w-100" value="{{ old('sppm_no', isset($inbound) ? $inbound->sppm_no : '') }}" required placeholder="SPPM/001/VI/2026/KORLANTAS">
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-xl-2 mb-3">
                         <label class="field-label">Tgl Surat</label>
-                        <input type="date" name="sppm_date" class="form-control custom-input w-100" value="{{ old('sppm_date', isset($inbound) ? $inbound->sppm_date : date('Y-m-d')) }}" required {{ isset($inbound) ? 'readonly' : '' }}>
+                        <input type="date" name="sppm_date" class="form-control custom-input w-100" value="{{ old('sppm_date', isset($inbound) ? $inbound->sppm_date : date('Y-m-d')) }}" required>
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-xl-2 mb-3">
                         <label class="field-label">Gudang Tujuan</label>
-                        <select name="warehouse_id" id="warehouse-selector" class="form-select custom-input w-100" required {{ isset($inbound) ? 'disabled' : '' }}>
+                        <select name="warehouse_id" id="warehouse-selector" class="form-select custom-input w-100" required>
                             @if(count($warehouses) > 0)
                                 <option value="">-- Pilih --</option>
                                 @foreach($warehouses as $warehouse)
-                                    <option value="{{ $warehouse->id }}" {{ isset($inbound) && $inbound->warehouse_id == $warehouse->id ? 'selected' : '' }}>{{ $warehouse->name }}</option>
+                                    <option value="{{ $warehouse->id }}" {{ old('warehouse_id', isset($inbound) ? $inbound->warehouse_id : '') == $warehouse->id ? 'selected' : '' }}>{{ $warehouse->name }}</option>
                                 @endforeach
                             @else
                                 <option value="">-- Kosong --</option>
                             @endif
-                            @if(!isset($inbound))
-                                <option value="create_new" class="fw-bold text-theme bg-light">&#43; Buat Gudang Baru</option>
-                            @endif
+                            <option value="create_new" class="fw-bold text-theme bg-light">&#43; Buat Gudang Baru</option>
                         </select>
-                        @if(isset($inbound))
-                            <input type="hidden" name="warehouse_id" value="{{ $inbound->warehouse_id }}">
-                        @endif
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-xl-2 mb-3">
                         <label class="field-label">Kategori Komoditas</label>
-                        <select name="material_category_id" id="category-selector" class="form-select custom-input w-100" required {{ isset($inbound) ? 'disabled' : '' }}>
+                        <select name="material_category_id" id="category-selector" class="form-select custom-input w-100" required>
                             <option value="">-- Pilih --</option>
                             @foreach($categories as $category)
-                                <option value="{{ $category->id }}" {{ isset($inbound) && $inbound->material_category_id == $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
+                                <option value="{{ $category->id }}" {{ old('material_category_id', isset($inbound) ? $inbound->material_category_id : '') == $category->id ? 'selected' : '' }}>{{ $category->name }}</option>
                             @endforeach
                         </select>
-                        @if(isset($inbound))
-                            <input type="hidden" name="material_category_id" value="{{ $inbound->material_category_id }}">
-                        @endif
                     </div>
                     <div class="col-12 col-sm-12 col-md-8 col-xl-4 mb-3">
                         <label class="field-label">Keterangan SPPM (Umum)</label>
@@ -202,11 +191,7 @@
                                 @php
                                     $isParent = is_null($detail->material->parent_id);
                                     $hasChildren = $detail->material->children()->count() > 0;
-                                    
-                                    $fmtSerial = function($val) {
-                                        if(!$val) return '';
-                                        return number_format($val, 0, '', '.');
-                                    };
+                                    $isJmlx = ($detail->material->jmlxinduk ?? 0) == 1;
                                 @endphp
                                 <tr>
                                     <input type="hidden" name="items[{{ $index }}][material_id]" value="{{ $detail->material_id }}">
@@ -251,15 +236,20 @@
                                         <td class="col-kekurangan d-none"></td>
                                     @else
                                         <td>
-                                            {{-- TAMBAHAN ATTRIBUTE AUTOMATISASI (data-ismain, data-jmlxinduk, readonly) --}}
-                                            <input type="number" name="items[{{ $index }}][target_qty]" id="target_{{ $index }}" class="form-control form-control-sm text-center fw-bold text-primary data-qty-input" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $detail->target_qty }}" min="0" {{ ($detail->material->jmlxinduk ?? 0) == 1 ? 'readonly tabindex="-1"' : '' }}>
+                                            <div class="d-flex justify-content-center align-items-center">
+                                                <input type="number" name="items[{{ $index }}][target_qty]" id="target_{{ $index }}" class="form-control form-control-sm text-center fw-bold text-primary data-qty-input" style="max-width: 80px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $detail->target_qty }}" min="0" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
+                                                @if($isJmlx)
+                                                    <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-target="target_{{ $index }}">
+                                                        <i class="fa-solid fa-link-slash"></i>
+                                                    </button>
+                                                @endif
+                                            </div>
                                         </td>
                                         <td>
-                                            <span id="letter-span-{{ $index }}" class="text-letter-span">{{ $detail->qty_huruf ?? '-' }}</span>
+                                            <span id="letter-span-{{ $index }}" class="text-letter-span">{{ $detail->qty_huruf ?: '-' }}</span>
                                             <input type="hidden" name="items[{{ $index }}][qty_huruf]" id="qty_huruf_hidden_{{ $index }}" value="{{ $detail->qty_huruf }}">
                                         </td>
                                         <td>
-                                            {{-- LOGIKA ISMAIN UNTUK HARGA --}}
                                             @if(($detail->material->ismain ?? 0) == 1)
                                                 <input type="number" name="items[{{ $index }}][harga_satuan]" id="price_{{ $index }}" step="0.01" class="form-control form-control-sm text-end text-secondary data-price-input" data-index="{{ $index }}" value="{{ number_format($detail->harga_satuan, 2, '.', '') }}" placeholder="0.00" min="0">
                                             @else
@@ -268,7 +258,6 @@
                                             @endif
                                         </td>
                                         <td>
-                                            {{-- LOGIKA ISMAIN UNTUK TOTAL --}}
                                             @if(($detail->material->ismain ?? 0) == 1)
                                                 <div class="text-end"><span id="total-span-{{ $index }}" class="text-price-total">Rp {{ number_format($detail->harga_total, 0, ',', '.') }}</span></div>
                                                 <input type="hidden" name="items[{{ $index }}][harga_total]" id="harga_total_hidden_{{ $index }}" value="{{ $detail->harga_total }}">
@@ -297,7 +286,14 @@
                                                         $sisaKurang = $detail->target_qty - $totalReal;
                                                         $defaultInput = $sisaKurang > 0 ? $sisaKurang : 0;
                                                     @endphp
-                                                    <input type="number" name="items[{{ $index }}][qty_received]" id="received_{{ $index }}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $defaultInput }}" min="0" max="{{ $sisaKurang > 0 ? $sisaKurang : 999999 }}" {{ ($detail->material->jmlxinduk ?? 0) == 1 ? 'readonly tabindex="-1"' : '' }}>
+                                                    <div class="d-flex justify-content-center align-items-center">
+                                                        <input type="number" name="items[{{ $index }}][qty_received]" id="received_{{ $index }}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" style="max-width: 80px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $defaultInput }}" min="0" max="{{ $sisaKurang > 0 ? $sisaKurang : 999999 }}" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
+                                                        @if($isJmlx)
+                                                            <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-target="received_{{ $index }}">
+                                                                <i class="fa-solid fa-link-slash"></i>
+                                                            </button>
+                                                        @endif
+                                                    </div>
                                                     
                                                     @if($detail->material->pakai_seri == 1)
                                                         <div class="d-flex gap-1 mt-1">
@@ -333,70 +329,65 @@
                         </tbody>
                     </table>
                 </div>
-
-                {{-- <div class="bg-light p-3 border-top d-flex justify-content-end gap-2">
-                    @if(!isset($inbound))
-                        <button type="submit" name="submit_action" value="save_new" class="btn btn-sm btn-outline-dark fw-bold px-3" style="border-radius: 6px;">SIMPAN & BARU</button>
-                    @endif
-                    <button type="submit" name="submit_action" value="save" class="btn btn-sm btn-theme fw-bold px-4" style="border-radius: 6px;">SIMPAN</button>
-                </div> --}}
             </div>
         </div>
+
         <!-- SEKSI LAMPIRAN DOKUMEN -->
-            <div class="col-12 mb-4">
-                <div class="form-card shadow-sm overflow-hidden">
-                    <div class="bg-light px-4 py-3 border-bottom">
-                        <h6 class="form-header-title m-0"><i class="fa-solid fa-paperclip me-1"></i> Lampiran Dokumen SPPM Fisik</h6>
-                    </div>
-                    
-                    <div class="p-4">
-                        <div class="row">
-                            <div class="col-md-5 mb-3">
-                                <label class="field-label">Upload File (JPG, PNG, PDF | Maks 5MB)</label>
-                                <input type="file" name="file_lampiran" id="file_lampiran" class="form-control custom-input w-100" accept=".jpg,.jpeg,.png,.pdf">
-                                
+        <div class="col-12 mb-4">
+            <div class="form-card shadow-sm overflow-hidden">
+                <div class="bg-light px-4 py-3 border-bottom">
+                    <h6 class="form-header-title m-0"><i class="fa-solid fa-paperclip me-1"></i> Lampiran Dokumen SPPM Fisik</h6>
+                </div>
+                
+                <div class="p-4">
+                    <div class="row">
+                        <div class="col-md-5 mb-3">
+                            <label class="field-label">Upload File (JPG, PNG, PDF | Maks 5MB)</label>
+                            <input type="file" name="file_lampiran" id="file_lampiran" class="form-control custom-input w-100" accept=".jpg,.jpeg,.png,.pdf">
+                            
+                            @if(isset($inbound) && $inbound->file_lampiran)
+                                <div class="mt-3 small text-muted p-2 bg-light border rounded">
+                                    <i class="fa-solid fa-check-circle text-success me-1"></i> File tersimpan: 
+                                    <a href="{{ asset('storage/' . $inbound->file_lampiran) }}" target="_blank" class="fw-bold text-decoration-none d-block mt-1 text-truncate">
+                                        {{ basename($inbound->file_lampiran) }}
+                                    </a>
+                                </div>
+                            @endif
+                        </div>
+                        
+                        <div class="col-md-7">
+                            <label class="field-label">Pratinjau Dokumen</label>
+                            <div id="preview-container" class="border rounded d-flex align-items-center justify-content-center bg-light" style="height: 300px; overflow: hidden; position: relative;">
                                 @if(isset($inbound) && $inbound->file_lampiran)
-                                    <div class="mt-3 small text-muted p-2 bg-light border rounded">
-                                        <i class="fa-solid fa-check-circle text-success me-1"></i> File tersimpan: 
-                                        <a href="{{ asset('storage/' . $inbound->file_lampiran) }}" target="_blank" class="fw-bold text-decoration-none d-block mt-1 text-truncate">
-                                            {{ basename($inbound->file_lampiran) }}
-                                        </a>
+                                    @php $ext = pathinfo($inbound->file_lampiran, PATHINFO_EXTENSION); @endphp
+                                    @if(in_array(strtolower($ext), ['jpg', 'jpeg', 'png']))
+                                        <img src="{{ asset('storage/' . $inbound->file_lampiran) }}" class="img-fluid" style="max-height: 300px; width: auto; object-fit: contain;">
+                                    @elseif(strtolower($ext) == 'pdf')
+                                        <embed src="{{ asset('storage/' . $inbound->file_lampiran) }}" type="application/pdf" width="100%" height="100%">
+                                    @else
+                                        <div class="text-muted text-center"><i class="fa-solid fa-file fs-1 mb-2 d-block"></i> File Terlampir</div>
+                                    @endif
+                                @else
+                                    <div class="text-muted text-center" id="preview-placeholder">
+                                        <i class="fa-regular fa-image fs-1 mb-2 opacity-50 d-block"></i>
+                                        <span class="small">Belum ada file yang diunggah</span>
                                     </div>
                                 @endif
                             </div>
-                            
-                            <div class="col-md-7">
-                                <label class="field-label">Pratinjau Dokumen</label>
-                                <div id="preview-container" class="border rounded d-flex align-items-center justify-content-center bg-light" style="height: 300px; overflow: hidden; position: relative;">
-                                    @if(isset($inbound) && $inbound->file_lampiran)
-                                        @php $ext = pathinfo($inbound->file_lampiran, PATHINFO_EXTENSION); @endphp
-                                        @if(in_array(strtolower($ext), ['jpg', 'jpeg', 'png']))
-                                            <img src="{{ asset('storage/' . $inbound->file_lampiran) }}" class="img-fluid" style="max-height: 300px; width: auto; object-fit: contain;">
-                                        @elseif(strtolower($ext) == 'pdf')
-                                            <embed src="{{ asset('storage/' . $inbound->file_lampiran) }}" type="application/pdf" width="100%" height="100%">
-                                        @else
-                                            <div class="text-muted text-center"><i class="fa-solid fa-file fs-1 mb-2 d-block"></i> File Terlampir</div>
-                                        @endif
-                                    @else
-                                        <div class="text-muted text-center" id="preview-placeholder">
-                                            <i class="fa-regular fa-image fs-1 mb-2 opacity-50 d-block"></i>
-                                            <span class="small">Belum ada file yang diunggah</span>
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
                         </div>
                     </div>
+                </div>
 
-                    <!-- POSISI BARU TOMBOL SIMPAN -->
-                    <div class="bg-light p-3 border-top d-flex justify-content-end gap-2">
-                        @if(!isset($inbound))
-                            <button type="submit" name="submit_action" value="save_new" class="btn btn-sm btn-outline-dark fw-bold px-3" style="border-radius: 6px;">SIMPAN & BARU</button>
-                        @endif
-                        <button type="submit" name="submit_action" value="save" class="btn btn-sm btn-theme fw-bold px-4" style="border-radius: 6px;">SIMPAN</button>
-                    </div>
+                <div class="bg-light p-3 border-top d-flex justify-content-end gap-2">
+                    @if(!isset($inbound))
+                        <button type="submit" name="submit_action" value="save_new" class="btn btn-sm btn-outline-dark fw-bold px-3" style="border-radius: 6px;">SIMPAN & BARU</button>
+                    @endif
+                    <button type="submit" name="submit_action" value="save" class="btn btn-sm btn-theme fw-bold px-4" style="border-radius: 6px;">
+                        {{ isset($inbound) ? 'SIMPAN PERUBAHAN' : 'SIMPAN' }}
+                    </button>
                 </div>
             </div>
+        </div>
     </div>
 </form>
 
@@ -452,7 +443,7 @@
     
     const maxBatches = {{ $maxBatches }};
     const currentBatch = {{ $currentBatch }};
-    let debounceTimer;
+    const rowDebounceTimers = {};
 
     document.addEventListener("wheel", function(event){
         if(document.activeElement.type === "number"){ document.activeElement.blur(); }
@@ -491,17 +482,40 @@
 
     function terbilang(n) {
         const bil = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
-        n = parseInt(n);
-        if (isNaN(n) || n <= 0) return ""; 
+        n = Math.floor(Number(n));
+        if (isNaN(n) || n <= 0) return "";
         if (n < 12) return bil[n];
         if (n < 20) return terbilang(n - 10) + " belas";
-        if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh " + (bil[n % 10] === "" ? "" : " " + bil[n % 10]);
-        if (n < 200) return "seratus " + (n - 100 === 0 ? "" : terbilang(n - 100));
-        if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus " + (n % 100 === 0 ? "" : " " + terbilang(n % 100));
-        if (n < 2000) return "seribu " + (n - 1000 === 0 ? "" : terbilang(n - 1000));
-        if (n < 1000000) return terbilang(Math.floor(n / 1000)) + " ribu " + (n % 1000 === 0 ? "" : " " + terbilang(n % 1000));
-        if (n < 1000000000) return terbilang(Math.floor(n / 1000000)) + " juta " + (n % 1000000 === 0 ? "" : " " + terbilang(n % 1000000));
-        return "";
+        if (n < 100) {
+            const sisa = n % 10;
+            return terbilang(Math.floor(n / 10)) + " puluh" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 200) {
+            const sisa = n - 100;
+            return "seratus" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 1000) {
+            const sisa = n % 100;
+            return terbilang(Math.floor(n / 100)) + " ratus" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 2000) {
+            const sisa = n - 1000;
+            return "seribu" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 1000000) {
+            const sisa = n % 1000;
+            return terbilang(Math.floor(n / 1000)) + " ribu" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 1000000000) {
+            const sisa = n % 1000000;
+            return terbilang(Math.floor(n / 1000000)) + " juta" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 1000000000000) {
+            const sisa = n % 1000000000;
+            return terbilang(Math.floor(n / 1000000000)) + " miliar" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        const sisa = n % 1000000000000;
+        return terbilang(Math.floor(n / 1000000000000)) + " triliun" + (sisa > 0 ? " " + terbilang(sisa) : "");
     }
 
     function formatRupiah(angka) {
@@ -540,7 +554,10 @@
             if(letterSpan) letterSpan.textContent = teksHuruf || '-';
             if(hiddenHuruf) hiddenHuruf.value = teksHuruf;
 
-            if (modeValueInput.value === 'mode-1' && realInput) { realInput.value = qty; }
+            const currentMode = modeValueInput ? modeValueInput.value : 'mode-1';
+            if (currentMode === 'mode-1' && realInput) { 
+                realInput.value = qty; 
+            }
 
             if (sisaSpan) {
                 let pastReceived = parseInt(sisaSpan.dataset.past) || 0;
@@ -553,19 +570,23 @@
     }
 
     const appMaxBatch = {{ $maxBatch }}; 
-    const appInboundMode = "{{ $inboundMode }}";
+    const appInboundMode = "{{ $activeInboundMode }}";
 
     function syncModeColumns() {
-        const isPartialMode = (appInboundMode === 'mode-2') || (appInboundMode === 'mode-3' && toggleModeCheckbox.checked);
+        const isPartialMode = (appInboundMode === 'mode-2') || (appInboundMode === 'mode-3' && toggleModeCheckbox && toggleModeCheckbox.checked);
         
-        if (appInboundMode === 'mode-2') {
-            toggleModeCheckbox.checked = true;
-        } else if (appInboundMode === 'mode-1') {
-            toggleModeCheckbox.checked = false;
+        if (toggleModeCheckbox) {
+            if (appInboundMode === 'mode-2') {
+                toggleModeCheckbox.checked = true;
+            } else if (appInboundMode === 'mode-1') {
+                toggleModeCheckbox.checked = false;
+            }
         }
 
         const mode = isPartialMode ? 'mode-2' : 'mode-1';
-        modeValueInput.value = mode;
+        if (modeValueInput) {
+            modeValueInput.value = mode;
+        }
 
         const dateSection = document.querySelector('.section-realita-date');
         const kekuranganCols = document.querySelectorAll('.col-kekurangan');
@@ -601,8 +622,11 @@
             const isTargetQty = e.target.classList.contains('data-qty-input');
             const isRealQty = e.target.classList.contains('data-real-input');
 
-            // OTOMATISASI JMLXINDUK (Menyinkronkan jumlah anak dengan jumlah induk)
-            if ((isTargetQty || isRealQty) && e.target.dataset.ismain == "1") {
+            // Hitung langsung nilai baris yang sedang diinput agar Banyaknya (Huruf) langsung tampil
+            calculateRowValues(idx);
+
+            // OTOMATISASI JMLXINDUK (Menyinkronkan seluruh baris anak dengan jumlah induk)
+            if ((isTargetQty || isRealQty) && String(e.target.dataset.ismain) === "1") {
                 const newValue = e.target.value;
                 const selector = isTargetQty ? '.data-qty-input[data-jmlxinduk="1"]' : '.data-real-input[data-jmlxinduk="1"]';
                 
@@ -615,12 +639,13 @@
             }
 
             if (isRealQty) { e.target.dataset.edited = "true"; }
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => {
+
+            clearTimeout(rowDebounceTimers[idx]);
+            rowDebounceTimers[idx] = setTimeout(() => {
                 calculateRowValues(idx);
                 calculateAutoEndSerial(idx, false);
                 calculateAutoEndSerial(idx, true); 
-            }, 300);
+            }, 250);
         }
     });
 
@@ -675,21 +700,12 @@
             const inputEl = document.getElementById(targetId);
             
             if (inputEl) {
-                // Hapus atribut kuncian
                 inputEl.removeAttribute('readonly');
                 inputEl.removeAttribute('tabindex');
-                
-                // Matikan sinkronisasi dari induk
                 inputEl.dataset.jmlxinduk = "0";
-                
-                // Indikator visual sukses dilepas
                 inputEl.classList.add('border-success', 'text-success');
                 inputEl.classList.remove('text-primary');
-                
-                // Hapus tombol agar tidak menumpuk
                 btn.remove();
-
-                // Fokuskan agar admin bisa langsung mengetik
                 inputEl.focus();
                 inputEl.select();
             }
@@ -763,12 +779,10 @@
                             for(let b=1; b<=maxBatches; b++) { html += `<td class="col-tahap-${b} d-none"></td>`; }
                             html += `<td class="col-kekurangan d-none"></td>`;
                         } else {
-                            // TAMBAHAN ATTRIBUTE AUTOMATISASI (data-ismain, data-jmlxinduk, readonly)
                             const isMainVal = mat.ismain || 0;
                             const isJmlxVal = mat.jmlxinduk || 0;
                             const readonlyAttr = (isJmlxVal == 1) ? 'readonly tabindex="-1"' : '';
                             
-                            // TAMPILKAN TOMBOL UNLINK JIKA DIKUNCI
                             let unlinkBtnHtml = '';
                             if (isJmlxVal == 1) {
                                 unlinkBtnHtml = `
@@ -790,7 +804,6 @@
                             </td>
                             <td>`;
                             
-                            // LOGIKA ISMAIN UNTUK HARGA
                             if (isMainVal == 1) {
                                 html += `<input type="number" name="items[${gIndex}][harga_satuan]" id="price_${gIndex}" step="0.01" class="form-control form-control-sm text-end text-secondary data-price-input" data-index="${gIndex}" placeholder="0.00" min="0">`;
                             } else {
@@ -800,7 +813,6 @@
 
                             html += `</td><td>`;
                             
-                            // LOGIKA ISMAIN UNTUK TOTAL
                             if (isMainVal == 1) {
                                 html += `<div class="text-end"><span id="total-span-${gIndex}" class="text-price-total">Rp 0</span></div>
                                          <input type="hidden" name="items[${gIndex}][harga_total]" id="harga_total_hidden_${gIndex}" value="0">`;
@@ -847,7 +859,7 @@
 
                     materials.forEach((material) => {
                         let row = document.createElement('tr');
-                        let currentNoText = true ? (parentNo++) : ''; 
+                        let currentNoText = (parentNo++); 
                         row.innerHTML = buildRow(material, globalIndex, currentNoText, true);
                         itemsContainer.appendChild(row);
                         globalIndex++;
