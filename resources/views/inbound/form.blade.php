@@ -380,7 +380,7 @@
                                                         $defaultInput = $sisaKurang > 0 ? $sisaKurang : 0;
                                                     @endphp
                                                     <div class="d-flex justify-content-center align-items-center">
-                                                        <input type="number" name="items[{{ $index }}][qty_received]" id="received_{{ $index }}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" style="max-width: 82px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $defaultInput }}" min="0" max="{{ $sisaKurang > 0 ? $sisaKurang : 999999 }}" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
+                                                        <input type="number" name="items[{{ $index }}][qty_received]" id="received_{{ $index }}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" style="max-width: 82px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $defaultInput }}" min="0" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
                                                         @if($isJmlx)
                                                             <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-index="{{ $index }}" data-target="received_{{ $index }}">
                                                                 <i class="fa-solid fa-link-slash"></i>
@@ -615,9 +615,6 @@
         });
     }
 
-    /**
-     * Auto-fill Seri Akhir berdasarkan Seri Awal dan sisa kuota yang belum terpakai di rentang lain
-     */
     function autoFillEndSerial(targetRow, index, group) {
         const listEl = document.getElementById(`${group}-ranges-list-${index}`);
         const qtyInput = document.getElementById(group === 'sppm' ? `target_${index}` : `received_${index}`);
@@ -627,7 +624,6 @@
         const endInput = targetRow.querySelector('.serial-end-input');
         if (!startInput || !endInput) return;
 
-        // Jangan timpa jika user sudah mengubah seri akhir secara manual
         if (endInput.dataset.manual === 'true') return;
 
         const startRaw = startInput.value.replace(/\D/g, '');
@@ -660,9 +656,6 @@
         }
     }
 
-    /**
-     * Menghitung Qty per sub-baris rentang seri & mencocokkan totalnya dengan Qty Barang
-     */
     function evaluateSerialGroup(index, group) {
         const listEl = document.getElementById(`${group}-ranges-list-${index}`);
         const summaryEl = document.getElementById(`${group}-serial-summary-${index}`);
@@ -794,7 +787,6 @@
                 sisaSpan.style.color = (sisa === 0) ? '#16a34a' : '#dc2626';
             }
 
-            // Perbarui seri akhir otomatis untuk baris yang belum diedit manual
             ['sppm', 'real'].forEach(group => {
                 const listEl = document.getElementById(`${group}-ranges-list-${index}`);
                 if (listEl) {
@@ -828,6 +820,16 @@
 
         const dateSection = document.querySelector('.section-realita-date');
         const kekuranganCols = document.querySelectorAll('.col-kekurangan');
+
+        // Aktifkan/Nonaktifkan seluruh input di kolom gelombang fisik agar tidak menghalangi validasi HTML5 saat Mode-1
+        document.querySelectorAll('.td-real-batch input, .td-real-batch select, .td-real-batch textarea').forEach(el => {
+            el.disabled = !isPartialMode;
+        });
+        if (dateSection) {
+            dateSection.querySelectorAll('input, textarea').forEach(el => {
+                el.disabled = !isPartialMode;
+            });
+        }
 
         if (isPartialMode) {
             if(dateSection) dateSection.classList.remove('d-none');
@@ -874,15 +876,16 @@
         const fieldKey = group === 'sppm' ? 'sppm_serials' : 'real_serials';
         const fontSize = group === 'sppm' ? '0.7rem' : '0.65rem';
         const maxWidth = group === 'sppm' ? '42px' : '36px';
+        const isDisabledAttr = (group === 'real' && (modeValueInput?.value !== 'mode-2')) ? 'disabled' : '';
         const removeBtn = rIdx > 0
             ? `<button type="button" class="btn btn-link text-danger p-0 btn-remove-serial-range" title="Hapus Rentang"><i class="fa-solid fa-xmark" style="font-size:0.75rem;"></i></button>`
             : '';
 
         return `
             <div class="serial-range-row" data-ridx="${rIdx}">
-                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:${fontSize}; padding:2px; max-width:${maxWidth};" value="${prefixVal}" placeholder="Kd">
-                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:${fontSize}; padding:2px 4px;" value="${startVal}" placeholder="Awal">
-                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][end]" class="form-control form-control-sm serial-end-input format-seri" data-manual="${isManualEnd ? 'true' : 'false'}" style="font-size:${fontSize}; padding:2px 4px;" value="${endVal}" placeholder="Akhir">
+                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:${fontSize}; padding:2px; max-width:${maxWidth};" value="${prefixVal}" placeholder="Kd" ${isDisabledAttr}>
+                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:${fontSize}; padding:2px 4px;" value="${startVal}" placeholder="Awal" ${isDisabledAttr}>
+                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][end]" class="form-control form-control-sm serial-end-input format-seri" data-manual="${isManualEnd ? 'true' : 'false'}" style="font-size:${fontSize}; padding:2px 4px;" value="${endVal}" placeholder="Akhir" ${isDisabledAttr}>
                 <span class="sub-range-qty-badge" title="Jumlah seri pada rentang ini">0</span>
                 ${removeBtn}
             </div>
@@ -898,7 +901,6 @@
 
             calculateRowValues(idx);
 
-            // Sinkronisasi item linked (jmlxinduk="1") saat induk (ismain="1") diubah
             if ((isTargetQty || isRealQty) && String(e.target.dataset.ismain) === "1") {
                 const newValue = e.target.value;
                 const selector = isTargetQty ? '.data-qty-input[data-jmlxinduk="1"]' : '.data-real-input[data-jmlxinduk="1"]';
@@ -913,7 +915,6 @@
             if (isRealQty) { e.target.dataset.edited = "true"; }
         }
 
-        // Input Seri Awal -> Auto-fill Seri Akhir berdasarkan sisa kuota
         if (e.target.classList.contains('serial-start-input')) {
             const box = e.target.closest('.serial-box-wrapper');
             const row = e.target.closest('.serial-range-row');
@@ -923,7 +924,6 @@
             }
         }
 
-        // Input Seri Akhir manual -> Tandai manual (atau reset ke otomatis jika dikosongkan)
         if (e.target.classList.contains('serial-end-input')) {
             const rawEnd = e.target.value.replace(/\D/g, '');
             e.target.dataset.manual = rawEnd === '' ? 'false' : 'true';
@@ -953,7 +953,6 @@
     });
 
     itemsContainer.addEventListener('click', function(e) {
-        // Tambah Sub-Baris Rentang Seri
         const addSerialBtn = e.target.closest('.btn-add-serial-range');
         if (addSerialBtn) {
             e.preventDefault();
@@ -969,7 +968,6 @@
             return;
         }
 
-        // Hapus Sub-Baris Rentang Seri
         const removeSerialBtn = e.target.closest('.btn-remove-serial-range');
         if (removeSerialBtn) {
             e.preventDefault();
@@ -985,7 +983,6 @@
             return;
         }
 
-        // Hapus Baris Materiil
         if (e.target.classList.contains('btn-remove-row') || e.target.closest('.btn-remove-row')) {
             e.preventDefault();
             const row = e.target.closest('tr');
@@ -996,7 +993,6 @@
             return;
         }
 
-        // Copy Semua Rentang Seri dari baris SPPM pertama ke seluruh baris SPPM lainnya
         if (e.target.classList.contains('btn-copy-serial') || e.target.closest('.btn-copy-serial')) {
             e.preventDefault();
             const firstBox = itemsContainer.querySelector('.serial-box-wrapper[data-serial-group="sppm"]');
@@ -1026,7 +1022,6 @@
             return;
         }
 
-        // UNLINK QTY (Pelepas Kuncian Induk)
         if (e.target.classList.contains('btn-unlink-qty') || e.target.closest('.btn-unlink-qty')) {
             e.preventDefault();
             const btn = e.target.closest('.btn-unlink-qty');
@@ -1049,7 +1044,6 @@
         }
     });
 
-    // VALIDASI KETAT SEBELUM SUBMIT FORM (TOLAK JIKA SELISIH)
     if (formMainInbound) {
         formMainInbound.addEventListener('submit', function(e) {
             const errors = [];
