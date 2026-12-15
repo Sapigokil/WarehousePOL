@@ -64,8 +64,8 @@
     .metric-pill-box {
         background-color: #f8fafc;
         border: 1px solid #e2e8f0;
-        border-radius: 7px;
-        padding: 7px 10px;
+        border-radius: 8px;
+        padding: 9px 11px;
         height: 100%;
     }
     .ketahanan-card-body.is-clickable[aria-expanded="true"] .metric-pill-box {
@@ -73,13 +73,26 @@
         border-color: #dbeafe;
     }
     .metric-pill-label {
-        font-size: 0.66rem;
+        font-size: 0.68rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.02em;
         color: #64748b;
         display: block;
-        margin-bottom: 2px;
+        margin-bottom: 3px;
+    }
+    .metric-pill-value {
+        font-size: 1.1rem;
+        font-weight: 800;
+        line-height: 1.25;
+        letter-spacing: -0.01em;
+        display: block;
+    }
+    .metric-pill-date {
+        font-size: 1.02rem;
+        font-weight: 800;
+        line-height: 1.25;
+        display: block;
     }
 
     /* Area Collapse di Dalam Card Tab 2 */
@@ -88,7 +101,7 @@
         padding: 16px;
     }
 
-    .progress-thin { height: 6px; border-radius: 999px; background-color: #e2e8f0; }
+    .progress-thin { height: 7px; border-radius: 999px; background-color: #e2e8f0; }
     .nav-tabs-ketahanan .nav-link { font-weight: 700; font-size: 0.85rem; color: #64748b; border: 1px solid transparent; border-top-left-radius: 8px; border-top-right-radius: 8px; padding: 10px 18px; }
     .nav-tabs-ketahanan .nav-link:hover { color: #1e293b; background-color: #f8fafc; }
     .nav-tabs-ketahanan .nav-link.active { color: var(--primary-color, #0d6efd); background-color: #ffffff; border-color: #cbd5e1 #cbd5e1 #ffffff; }
@@ -96,7 +109,7 @@
     /* Tabel Matriks 12 Bulan di Dalam Card */
     .table-matrix { width: 100%; border-collapse: collapse; background: #ffffff; }
     .table-matrix th { background-color: #1e293b; color: #ffffff; font-size: 0.72rem; font-weight: 700; text-align: center; padding: 8px 6px; border: 1px solid #334155; white-space: nowrap; }
-    .table-matrix td { font-size: 0.76rem; text-align: center; padding: 8px 6px; border: 1px solid #cbd5e1; white-space: nowrap; }
+    .table-matrix td { font-size: 0.8rem; text-align: center; padding: 8px 6px; border: 1px solid #cbd5e1; white-space: nowrap; }
     .cell-aman { background-color: #f0fdf4; color: #166534; }
     .cell-order { background-color: #fefce8; color: #854d0e; }
     .cell-habis { background-color: #fef2f2; color: #991b1b; }
@@ -274,23 +287,23 @@
                                 <div class="col-12 col-xl-4">
                                     <div class="d-flex align-items-start gap-2">
                                         <div class="pt-1 text-nowrap">
-                                            <span class="badge bg-light text-dark border fw-bold" style="font-size: 0.72rem;">#{{ $index + 1 }}</span>
+                                            <span class="badge bg-light text-dark border fw-bold" style="font-size: 0.75rem;">#{{ $index + 1 }}</span>
                                         </div>
                                         <div>
-                                            <div class="fw-bold text-dark" style="font-size: 0.92rem; line-height: 1.3;">
+                                            <div class="fw-bold text-dark" style="font-size: 0.96rem; line-height: 1.3;">
                                                 {{ $material->name }}
                                             </div>
                                             <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                                <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">
+                                                <span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">
                                                     {{ $material->category->name ?? '-' }}
                                                 </span>
                                                 @if($material->parent)
-                                                    <span class="badge bg-light text-muted border" style="font-size: 0.68rem;">
+                                                    <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">
                                                         <i class="fa-solid fa-folder me-1"></i>{{ $material->parent->name }}
                                                     </span>
                                                 @endif
                                                 @if($material->code && $material->code !== '-')
-                                                    <span class="badge bg-light text-muted border" style="font-size: 0.68rem;">
+                                                    <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">
                                                         Kode: {{ $material->code }}
                                                     </span>
                                                 @endif
@@ -306,10 +319,10 @@
                                         <div class="col-6 col-sm-4 col-md-2">
                                             <div class="metric-pill-box text-end">
                                                 <span class="metric-pill-label">Stok Gudang</span>
-                                                <span class="fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }} d-block" style="font-size: 0.88rem;">
+                                                <span class="metric-pill-value {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}">
                                                     {{ number_format($material->current_stock, 0, ',', '.') }}
                                                 </span>
-                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->satuan }}</small>
+                                                <small class="text-muted fw-semibold" style="font-size: 0.72rem;">{{ $material->satuan }}</small>
                                             </div>
                                         </div>
 
@@ -317,25 +330,25 @@
                                         <div class="col-6 col-sm-4 col-md-2">
                                             <div class="metric-pill-box text-end">
                                                 <span class="metric-pill-label">Rate Usage</span>
-                                                <span class="fw-bold text-dark d-block" style="font-size: 0.88rem;">
+                                                <span class="metric-pill-value text-dark">
                                                     {{ number_format($material->rate_usage, 0, ',', '.') }}
                                                 </span>
-                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->satuan }} / bln</small>
+                                                <small class="text-muted fw-semibold" style="font-size: 0.72rem;">{{ $material->satuan }} / bln</small>
                                             </div>
                                         </div>
 
-                                        <!-- 3. ESTIMASI BERTAHAN -->
+                                        <!-- 3. ESTIMASI BERTAHAN (BULAN DAYA TAHAN) -->
                                         <div class="col-6 col-sm-4 col-md-3">
                                             <div class="metric-pill-box text-center d-flex flex-column justify-content-center">
                                                 <span class="metric-pill-label">Estimasi Bertahan</span>
-                                                <span class="fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-dark' }} d-block mb-1" style="font-size: 0.82rem;">
-                                                    @if($material->current_stock <= 0)
-                                                        0 Bulan (Habis)
-                                                    @else
-                                                        {{ $material->months_left }} Bln (±{{ number_format($material->days_left, 0, ',', '.') }} hr)
-                                                    @endif
-                                                </span>
-                                                <div class="progress progress-thin mx-auto w-100" style="max-width: 120px;">
+                                                @if($material->current_stock <= 0)
+                                                    <span class="metric-pill-value text-danger">0 Bulan</span>
+                                                    <small class="text-danger fw-semibold mb-1" style="font-size: 0.72rem;">Stok Habis</small>
+                                                @else
+                                                    <span class="metric-pill-value text-dark">{{ $material->months_left }} Bulan</span>
+                                                    <small class="text-muted fw-semibold mb-1" style="font-size: 0.72rem;">±{{ number_format($material->days_left, 0, ',', '.') }} hari</small>
+                                                @endif
+                                                <div class="progress progress-thin mx-auto w-100" style="max-width: 130px;">
                                                     <div class="progress-bar {{ $barColor }}" role="progressbar" style="width: {{ $percent }}%"></div>
                                                 </div>
                                             </div>
@@ -346,11 +359,11 @@
                                             <div class="metric-pill-box text-center d-flex flex-column justify-content-center">
                                                 <span class="metric-pill-label">Perkiraan Habis</span>
                                                 @if($material->current_stock <= 0)
-                                                    <span class="text-danger fw-bold d-block" style="font-size: 0.85rem;">Sekarang</span>
-                                                    <small class="text-muted" style="font-size: 0.68rem;">Stok kosong</small>
+                                                    <span class="metric-pill-date text-danger">Sekarang</span>
+                                                    <small class="text-muted" style="font-size: 0.72rem;">Stok kosong</small>
                                                 @else
-                                                    <span class="text-dark fw-bold d-block" style="font-size: 0.85rem;">{{ $material->estimasi_habis }}</span>
-                                                    <small class="text-muted" style="font-size: 0.68rem;">Basis rate manual</small>
+                                                    <span class="metric-pill-date text-dark">{{ $material->estimasi_habis }}</span>
+                                                    <small class="text-muted" style="font-size: 0.72rem;">Basis rate manual</small>
                                                 @endif
                                             </div>
                                         </div>
@@ -359,7 +372,7 @@
                                         <div class="col-12 col-sm-6 col-md-2">
                                             <div class="metric-pill-box text-center d-flex flex-column justify-content-center align-items-center">
                                                 <span class="metric-pill-label">Status</span>
-                                                <span class="badge {{ $material->std_badge_class }} px-2 py-1 text-uppercase mt-1" style="font-size: 0.7rem;">
+                                                <span class="badge {{ $material->std_badge_class }} px-2 py-1 text-uppercase mt-1" style="font-size: 0.74rem;">
                                                     {{ $material->std_status_code }}
                                                 </span>
                                             </div>
@@ -407,22 +420,22 @@
                                 <div class="col-12 col-xl-4">
                                     <div class="d-flex align-items-start gap-2">
                                         <div class="pt-1 text-nowrap">
-                                            <i class="fa-solid fa-chevron-right chevron-icon me-1" style="font-size: 0.75rem;"></i>
-                                            <span class="badge bg-light text-dark border fw-bold" style="font-size: 0.72rem;">#{{ $index + 1 }}</span>
+                                            <i class="fa-solid fa-chevron-right chevron-icon me-1" style="font-size: 0.78rem;"></i>
+                                            <span class="badge bg-light text-dark border fw-bold" style="font-size: 0.75rem;">#{{ $index + 1 }}</span>
                                         </div>
                                         <div>
-                                            <div class="fw-bold text-dark" style="font-size: 0.92rem; line-height: 1.3;">
+                                            <div class="fw-bold text-dark" style="font-size: 0.96rem; line-height: 1.3;">
                                                 {{ $material->name }}
                                             </div>
                                             <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                                <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">
+                                                <span class="badge bg-light text-secondary border" style="font-size: 0.7rem;">
                                                     {{ $material->category->name ?? '-' }}
                                                 </span>
-                                                <span class="badge bg-light text-muted border" style="font-size: 0.68rem;">
+                                                <span class="badge bg-light text-muted border" style="font-size: 0.7rem;">
                                                     {{ $material->exp_pattern }}
                                                 </span>
                                                 @if($material->exp_is_spiky)
-                                                    <span class="badge text-white" style="background-color: #7c3aed; font-size: 0.67rem;" title="{{ $material->exp_spike_ratio }}% pengeluaran {{ $baseYear }} terjadi dalam 1 bulan puncak">
+                                                    <span class="badge text-white" style="background-color: #7c3aed; font-size: 0.69rem;" title="{{ $material->exp_spike_ratio }}% pengeluaran {{ $baseYear }} terjadi dalam 1 bulan puncak">
                                                         <i class="fa-solid fa-bolt me-1"></i>Lonjakan {{ $material->exp_spike_ratio }}%
                                                     </span>
                                                 @endif
@@ -438,10 +451,10 @@
                                         <div class="col-6 col-sm-4 col-md-2">
                                             <div class="metric-pill-box text-end">
                                                 <span class="metric-pill-label">Stok Gudang</span>
-                                                <span class="fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }} d-block" style="font-size: 0.88rem;">
+                                                <span class="metric-pill-value {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}">
                                                     {{ number_format($material->current_stock, 0, ',', '.') }}
                                                 </span>
-                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->satuan }}</small>
+                                                <small class="text-muted fw-semibold" style="font-size: 0.72rem;">{{ $material->satuan }}</small>
                                             </div>
                                         </div>
 
@@ -449,10 +462,10 @@
                                         <div class="col-6 col-sm-4 col-md-2">
                                             <div class="metric-pill-box text-end">
                                                 <span class="metric-pill-label">Keluar {{ $baseYear }}</span>
-                                                <span class="fw-bold text-dark d-block" style="font-size: 0.88rem;">
+                                                <span class="metric-pill-value text-dark">
                                                     {{ number_format($material->exp_total_year, 0, ',', '.') }}
                                                 </span>
-                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->exp_tx_count }} SPPM</small>
+                                                <small class="text-muted fw-semibold" style="font-size: 0.72rem;">{{ $material->exp_tx_count }} SPPM</small>
                                             </div>
                                         </div>
 
@@ -461,29 +474,29 @@
                                             <div class="metric-pill-box text-center">
                                                 <span class="metric-pill-label">Puncak {{ $baseYear }}</span>
                                                 @if($material->exp_peak_qty > 0)
-                                                    <span class="fw-bold text-dark d-block" style="font-size: 0.86rem;">
+                                                    <span class="metric-pill-value text-dark">
                                                         {{ number_format($material->exp_peak_qty, 0, ',', '.') }}
                                                     </span>
-                                                    <small class="text-secondary fw-semibold" style="font-size: 0.68rem;">{{ $material->exp_peak_label }}</small>
+                                                    <small class="text-secondary fw-semibold" style="font-size: 0.72rem;">{{ $material->exp_peak_label }}</small>
                                                 @else
-                                                    <span class="text-muted fw-bold d-block">-</span>
+                                                    <span class="metric-pill-value text-muted">-</span>
                                                 @endif
                                             </div>
                                         </div>
 
                                         <!-- 4. ESTIMASI HABIS -->
                                         <div class="col-6 col-sm-4 col-md-2">
-                                            <div class="metric-pill-box text-center">
+                                            <div class="metric-pill-box text-center d-flex flex-column justify-content-center">
                                                 <span class="metric-pill-label">Estimasi Habis</span>
-                                                <span class="fw-bold {{ $material->exp_status_code === 'kritis' ? 'text-danger' : 'text-dark' }} d-block" style="font-size: 0.85rem;">
+                                                <span class="metric-pill-date {{ $material->exp_status_code === 'kritis' ? 'text-danger' : 'text-dark' }}">
                                                     {{ $material->exp_depletion_label }}
                                                 </span>
                                                 @if($material->exp_shortage_qty > 0 && $material->current_stock > 0 && $material->exp_total_year > 0)
-                                                    <small class="text-danger fw-semibold" style="font-size: 0.68rem;">
+                                                    <small class="text-danger fw-bold" style="font-size: 0.72rem;">
                                                         -{{ number_format($material->exp_shortage_qty, 0, ',', '.') }}
                                                     </small>
                                                 @else
-                                                    <small class="text-muted" style="font-size: 0.68rem;">Pola {{ $baseYear }}</small>
+                                                    <small class="text-muted" style="font-size: 0.71rem;">Pola {{ $baseYear }}</small>
                                                 @endif
                                             </div>
                                         </div>
@@ -493,11 +506,11 @@
                                             <div class="metric-pill-box text-center d-flex flex-column justify-content-center align-items-center">
                                                 <span class="metric-pill-label">Wajib Order (H-3)</span>
                                                 @if($material->exp_order_urgent)
-                                                    <span class="badge bg-danger px-2 py-1 mt-1" style="font-size: 0.7rem;">
+                                                    <span class="badge bg-danger px-2 py-1 mt-1" style="font-size: 0.76rem;">
                                                         <i class="fa-solid fa-bell me-1"></i>{{ $material->exp_order_label }}
                                                     </span>
                                                 @else
-                                                    <span class="badge bg-white text-primary border border-primary px-2 py-1 mt-1" style="font-size: 0.7rem;">
+                                                    <span class="badge bg-white text-primary border border-primary px-2 py-1 mt-1" style="font-size: 0.76rem;">
                                                         <i class="fa-regular fa-calendar-check me-1"></i>{{ $material->exp_order_label }}
                                                     </span>
                                                 @endif
@@ -508,7 +521,7 @@
                                         <div class="col-4 col-sm-3 col-md-2">
                                             <div class="metric-pill-box text-center d-flex flex-column justify-content-center align-items-center">
                                                 <span class="metric-pill-label">Status</span>
-                                                <span class="badge {{ $material->exp_badge_class }} px-2 py-1 text-uppercase mt-1" style="font-size: 0.7rem;">
+                                                <span class="badge {{ $material->exp_badge_class }} px-2 py-1 text-uppercase mt-1" style="font-size: 0.74rem;">
                                                     {{ $material->exp_status_code }}
                                                 </span>
                                             </div>
@@ -523,17 +536,17 @@
                             <div class="exp-card-collapse-body sim-container" data-sim='@json($material->sim_payload)'>
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
                                     <div>
-                                        <h6 class="fw-bold text-dark mb-1" style="font-size: 0.86rem;">
+                                        <h6 class="fw-bold text-dark mb-1" style="font-size: 0.88rem;">
                                             <i class="fa-solid fa-table-columns text-primary me-1"></i> Simulasi Proyeksi Stok 12 Bulan Maju
                                         </h6>
-                                        <small class="text-muted d-block" style="font-size: 0.76rem;">
+                                        <small class="text-muted d-block" style="font-size: 0.78rem;">
                                             {{ $material->exp_note }}
                                         </small>
                                     </div>
 
                                     <!-- KOTAK SIMULATOR ORDER INBOUND (REAL-TIME) -->
                                     <div class="d-flex flex-wrap align-items-center gap-2 bg-white border border-secondary border-opacity-25 rounded px-3 py-2 shadow-sm">
-                                        <label class="fw-bold text-dark mb-0" style="font-size: 0.75rem;">
+                                        <label class="fw-bold text-dark mb-0" style="font-size: 0.76rem;">
                                             <i class="fa-solid fa-calculator text-success me-1"></i> Simulasi Tambah Stok Order:
                                         </label>
                                         <div class="input-group input-group-sm" style="width: 185px;">
@@ -545,7 +558,7 @@
                                                    value="0">
                                             <span class="input-group-text bg-light text-muted" style="font-size: 0.72rem;">{{ $material->satuan }}</span>
                                         </div>
-                                        <div class="border-start ps-2 ms-1" style="font-size: 0.74rem;">
+                                        <div class="border-start ps-2 ms-1" style="font-size: 0.76rem;">
                                             <span class="text-muted d-block">Hasil Simulasi:</span>
                                             <strong class="text-primary sim-result-summary">
                                                 Habis: {{ $material->exp_depletion_label }} | Order: {{ $material->exp_order_label }}
@@ -559,7 +572,7 @@
                                     <table class="table-matrix">
                                         <thead>
                                             <tr>
-                                                <th style="width: 140px; text-align: left; padding-left: 10px;">Indikator</th>
+                                                <th style="width: 145px; text-align: left; padding-left: 10px;">Indikator</th>
                                                 @foreach($material->exp_matrix_cells as $cell)
                                                     <th>{{ $cell['label'] }}</th>
                                                 @endforeach
@@ -603,11 +616,11 @@
                                                     @endphp
                                                     <td class="{{ $cls }} sim-cell-badge" data-step="{{ $cell['step'] }}">
                                                         @if($cell['status'] === 'habis')
-                                                            <span class="badge bg-danger" style="font-size: 0.65rem;">HABIS</span>
+                                                            <span class="badge bg-danger" style="font-size: 0.66rem;">HABIS</span>
                                                         @elseif($cell['status'] === 'order')
-                                                            <span class="badge bg-warning text-dark" style="font-size: 0.65rem;">ORDER H-3</span>
+                                                            <span class="badge bg-warning text-dark" style="font-size: 0.66rem;">ORDER H-3</span>
                                                         @else
-                                                            <span class="text-success fw-bold" style="font-size: 0.7rem;">Aman</span>
+                                                            <span class="text-success fw-bold" style="font-size: 0.74rem;">Aman</span>
                                                         @endif
                                                     </td>
                                                 @endforeach
@@ -616,7 +629,7 @@
                                     </table>
                                 </div>
 
-                                <div class="d-flex flex-wrap gap-3 mt-2 text-muted" style="font-size: 0.72rem;">
+                                <div class="d-flex flex-wrap gap-3 mt-2 text-muted" style="font-size: 0.74rem;">
                                     <span><span class="badge bg-success me-1">&nbsp;</span> <strong>Hijau:</strong> Stok Aman</span>
                                     <span><span class="badge bg-warning text-dark me-1">&nbsp;</span> <strong>Kuning (ORDER H-3):</strong> Jendela 3 bulan sebelum stok habis (wajib ajukan order)</span>
                                     <span><span class="badge bg-danger me-1">&nbsp;</span> <strong>Merah (HABIS):</strong> Stok tidak mencukupi kebutuhan bulan tersebut</span>
@@ -702,11 +715,11 @@ document.addEventListener('DOMContentLoaded', function () {
                         (cellStatus === 'order' ? 'cell-order' : 'cell-aman')
                     );
                     if (cellStatus === 'habis') {
-                        badgeCell.innerHTML = '<span class="badge bg-danger" style="font-size: 0.65rem;">HABIS</span>';
+                        badgeCell.innerHTML = '<span class="badge bg-danger" style="font-size: 0.66rem;">HABIS</span>';
                     } else if (cellStatus === 'order') {
-                        badgeCell.innerHTML = '<span class="badge bg-warning text-dark" style="font-size: 0.65rem;">ORDER H-3</span>';
+                        badgeCell.innerHTML = '<span class="badge bg-warning text-dark" style="font-size: 0.66rem;">ORDER H-3</span>';
                     } else {
-                        badgeCell.innerHTML = '<span class="text-success fw-bold" style="font-size: 0.7rem;">Aman</span>';
+                        badgeCell.innerHTML = '<span class="text-success fw-bold" style="font-size: 0.74rem;">Aman</span>';
                     }
                 }
 
