@@ -122,7 +122,7 @@
         <h5 class="fw-bold mb-0">
             <i class="fa-solid fa-shield-halved text-theme me-2"></i> Ketahanan Stok Gudang
         </h5>
-        <small class="text-muted">Pemantauan estimasi ketahanan stok materiil (<code>Rate Usage &gt; 0</code>) sebagai acuan pengajuan order Inbound dari pusat.</small>
+        <small class="text-muted">Pemantauan estimasi ketahanan stok materiil sebagai acuan pengajuan order Inbound dari pusat.</small>
     </div>
     <div class="d-flex gap-2">
         @can('Setting Menu')
@@ -145,7 +145,7 @@
     <li class="nav-item">
         <a class="nav-link {{ $activeTab === 'experimental' ? 'active' : '' }}"
            href="{{ route('ketahanan.index', array_filter(['tab' => 'experimental', 'category_id' => $categoryId, 'status' => $statusFilter, 'search' => $search])) }}">
-            <i class="fa-solid fa-flask-vial me-1 text-primary"></i> Experimental (Proyeksi Order H-3 Berbasis {{ $baseYear }})
+            <i class="fa-solid fa-flask-vial me-1 text-primary"></i> Proyeksi Order Berbasis Tahun Lalu (Experimental)
             <span class="badge bg-primary bg-opacity-10 text-primary border border-primary ms-1">Beta</span>
         </a>
     </li>
@@ -160,7 +160,7 @@
                 <div>
                     <span class="text-muted fw-bold d-block" style="font-size: 0.72rem; text-transform: uppercase;">Total Dipantau</span>
                     <h4 class="fw-bold text-dark mb-0 mt-1">{{ number_format($activeSummary['total_item'], 0, ',', '.') }}</h4>
-                    <small class="text-muted" style="font-size: 0.72rem;">Materiil aktif (Rate &gt; 0)</small>
+                    <small class="text-muted" style="font-size: 0.72rem;">Materiil aktif</small>
                 </div>
                 <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center" style="width: 42px; height: 42px;">
                     <i class="fa-solid fa-boxes-stacked fs-5"></i>
@@ -363,7 +363,7 @@
                                                     <small class="text-muted" style="font-size: 0.72rem;">Stok kosong</small>
                                                 @else
                                                     <span class="metric-pill-date text-dark">{{ $material->estimasi_habis }}</span>
-                                                    <small class="text-muted" style="font-size: 0.72rem;">Basis rate manual</small>
+                                                    <small class="text-muted" style="font-size: 0.72rem;">Basis rate bulanan</small>
                                                 @endif
                                             </div>
                                         </div>
@@ -389,13 +389,13 @@
         <!-- =============================================================== -->
         <!-- TAB 2: EXPERIMENTAL (METODE 1 ITEM = 1 CARD MANDIRI)            -->
         <!-- =============================================================== -->
-        <div class="alert alert-primary bg-primary bg-opacity-10 border border-primary border-opacity-25 text-dark py-2 px-3 mb-3 d-flex align-items-start gap-2" style="font-size: 0.8rem;">
+        {{-- <div class="alert alert-primary bg-primary bg-opacity-10 border border-primary border-opacity-25 text-dark py-2 px-3 mb-3 d-flex align-items-start gap-2" style="font-size: 0.8rem;">
             <i class="fa-solid fa-flask-vial text-primary mt-1"></i>
             <div>
                 <strong>Proyeksi Pengadaan H-3 Bulan (Acuan Data Jan – Des {{ $baseYear }}):</strong>
                 Perhitungan murni memakai pola keluar <strong>{{ $baseYear }}</strong> (<code>rate_usage</code> hanya dipakai sebagai filter item). <strong>Jadwal Wajib Order</strong> otomatis ditetapkan <strong>3 bulan sebelum stok habis</strong>. Klik pada card materiil untuk membuka <strong>Matriks 12 Bulan Maju ({{ $forwardMonths[0]['full'] }} – {{ $forwardMonths[11]['full'] }})</strong> &amp; simulator order.
             </div>
-        </div>
+        </div> --}}
 
         @if($expMaterials->isEmpty())
             <div class="text-center py-5 text-muted bg-light rounded border">
