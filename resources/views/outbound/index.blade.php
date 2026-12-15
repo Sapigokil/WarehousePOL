@@ -3,7 +3,7 @@
 
 @push('styles')
 <style>
-    /* Mengubah gradien menjadi warna slate/navy yang netral dan elegan */
+    /* Header Banner Styling (Navy Blue/Slate Theme Standar) */
     .header-banner { 
         border-radius: 10px; 
         padding: 25px; 
@@ -34,18 +34,37 @@
     .table-dense tbody tr.main-row:hover { background-color: #f8fafc; }
     .table-dense td { padding: 10px 15px; vertical-align: middle; color: #334155; font-size: 0.85rem; }
     
-    .status-badge { font-size: 0.7rem; font-weight: 800; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px; }
-    .accordion-toggle { cursor: pointer; text-decoration: none; color: inherit; display: block; width: 100%; text-align: left; background: none; border: none; padding: 0; }
-    .accordion-toggle i.fa-chevron-right { transition: transform 0.2s ease; font-size: 0.8rem; color: #94a3b8; }
-    .accordion-toggle:not(.collapsed) i.fa-chevron-right { transform: rotate(90deg); }
+    .status-badge { font-size: 0.7rem; font-weight: 700; padding: 4px 8px; border-radius: 4px; letter-spacing: 0.5px; }
+    .accordion-toggle { cursor: pointer; text-decoration: none; display: flex; align-items: center; width: 100%; border: none; background: transparent; padding: 0; }
+    .accordion-toggle .fa-chevron-right { transition: transform 0.2s ease; font-size: 0.75rem; color: #94a3b8; }
+    .accordion-toggle:not(.collapsed) .fa-chevron-right { transform: rotate(90deg); color: #ef4444; }
     
-    .nested-table-container { background-color: #f8fafc; border-bottom: 2px solid #e2e8f0; }
-    .nested-table { width: 100%; font-size: 0.8rem; background: #fff; }
-    .nested-table th { font-weight: 700; text-transform: uppercase; font-size: 0.7rem; color: #64748b; border-bottom: 1px solid #e2e8f0; padding: 10px; }
-    .nested-table td { padding: 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .nested-table-container { background-color: #fafbfc; border-bottom: 1px solid #e2e8f0; box-shadow: inset 0 3px 6px -3px rgba(0,0,0,0.05); border-left: 3px solid #ef4444; }
+    .nested-table { margin: 0; background: transparent; width: 100%; }
+    .nested-table th { font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase; padding: 8px 15px; border-bottom: 1px solid #e2e8f0; background-color: #f1f5f9; }
+    .nested-table td { padding: 8px 15px; color: #334155; font-size: 0.85rem; border: none; border-bottom: 1px dashed #e2e8f0; vertical-align: middle; }
+    .nested-table tr:last-child td { border-bottom: none; }
     
     /* Baris Induk Spesial */
     .row-parent-header { background-color: #f8fafc; }
+
+    /* Multi-Serial Pill List */
+    .serial-range-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.68rem;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 4px;
+        padding: 2px 7px;
+        margin-bottom: 3px;
+        color: #475569;
+    }
+    .serial-range-pill:last-child {
+        margin-bottom: 0;
+    }
 
     /* Checkbox Styling */
     .form-check-input { cursor: pointer; }
@@ -101,21 +120,22 @@
     </div>
 @endif
 
-<div class="mb-3 p-3 bg-white shadow-sm border rounded">
-    <form method="GET" action="{{ route('outbounds.index') }}" class="row g-2 align-items-center">
-        <input type="hidden" name="sort_by" value="{{ $sortBy }}">
-        <input type="hidden" name="sort_dir" value="{{ $sortDir }}">
+<form method="GET" action="{{ route('outbounds.index') }}" class="mb-3">
+    <input type="hidden" name="sort_by" value="{{ $sortBy }}">
+    <input type="hidden" name="sort_dir" value="{{ $sortDir }}">
 
-        <div class="col-auto">
-            <select name="limit" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 75px;" title="Jumlah Tampil">
+    <div class="row g-2 align-items-center bg-white p-2 rounded shadow-sm border border-light">
+        <div class="col-12 col-md-auto d-flex align-items-center">
+            <span class="text-muted small me-2 fw-semibold d-none d-md-inline">Tampil:</span>
+            <select name="limit" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="width: 70px;" title="Jumlah Tampil">
                 <option value="10" {{ $limit == 10 ? 'selected' : '' }}>10</option>
                 <option value="25" {{ $limit == 25 ? 'selected' : '' }}>25</option>
                 <option value="50" {{ $limit == 50 ? 'selected' : '' }}>50</option>
             </select>
         </div>
 
-        <div class="col-auto">
-            <select name="year" class="form-select form-select-sm" onchange="this.form.submit()" style="width: 100px;">
+        <div class="col-6 col-md-auto">
+            <select name="year" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="width: 100px;">
                 <option value="">-- Tahun --</option>
                 @foreach($years as $yr)
                     <option value="{{ $yr }}" {{ (isset($yearFilter) && $yearFilter == $yr) ? 'selected' : '' }}>{{ $yr }}</option>
@@ -123,8 +143,8 @@
             </select>
         </div>
 
-        <div class="col-auto">
-            <select name="category_id" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width: 180px;">
+        <div class="col-6 col-md-auto">
+            <select name="category_id" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="min-width: 170px;">
                 <option value="">-- Semua Kategori --</option>
                 @foreach($categories as $cat)
                     <option value="{{ $cat->id }}" {{ (isset($categoryId) && $categoryId == $cat->id) ? 'selected' : '' }}>{{ strtoupper($cat->name) }}</option>
@@ -132,8 +152,8 @@
             </select>
         </div>
 
-        <div class="col-auto">
-            <select name="destination_id" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width: 200px;">
+        <div class="col-12 col-md-auto">
+            <select name="destination_id" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="min-width: 190px;">
                 <option value="">-- Semua Tujuan / Kesatuan --</option>
                 @foreach($destinations as $dest)
                     <option value="{{ $dest->id }}" {{ (isset($destinationId) && $destinationId == $dest->id) ? 'selected' : '' }}>{{ $dest->name }}</option>
@@ -141,27 +161,26 @@
             </select>
         </div>
 
-        <div class="col"></div>
+        <div class="col flex-grow-1"></div>
 
-        <div class="col-auto">
-            <div class="input-group input-group-sm" style="width: 250px;">
-                <input type="text" name="search" class="form-control px-3" placeholder="Cari No SPPM / Tujuan..." value="{{ $search }}">
-                <button class="btn btn-primary px-3" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+        <div class="col-12 col-md-auto">
+            <div class="input-group input-group-sm" style="min-width: 260px;">
+                <input type="text" name="search" class="form-control shadow-none bg-light" placeholder="Cari No SPPM / Tujuan..." value="{{ $search }}">
+                <button class="btn btn-dark px-3 shadow-none" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
                 @if($search || $categoryId || $destinationId || $yearFilter)
                     <a href="{{ route('outbounds.index') }}" class="btn btn-outline-danger" title="Reset Semua Filter"><i class="fa-solid fa-xmark"></i></a>
                 @endif
             </div>
         </div>
-    </form>
-</div>
+    </div>
+</form>
 
 <!-- Form Mass Delete -->
 <form id="massDeleteForm" action="{{ route('outbounds.mass_destroy') }}" method="POST">
     @csrf
     @method('DELETE')
-    <div class="table-responsive shadow-sm" style="border-radius: 8px; background: white;">
+    <div class="table-responsive shadow-sm" style="border-radius: 8px;">
         <table class="table-dense">
-            <table class="table-dense">
             <thead>
                 <tr>
                     @can('Outbound Delete')
@@ -171,7 +190,7 @@
                         </div>
                     </th>
                     @endcan
-                    <th width="18%">
+                    <th width="20%">
                         <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'sppm_no', 'sort_dir' => ($sortBy == 'sppm_no' && $sortDir == 'asc') ? 'desc' : 'asc']) }}" class="text-dark text-decoration-none d-flex align-items-center">
                             No Dokumen SPPM
                             @if($sortBy == 'sppm_no')
@@ -191,7 +210,7 @@
                             @endif
                         </a>
                     </th>
-                    <th width="12%">Kategori</th>
+                    <th width="11%">Kategori</th>
                     <th width="9%" class="text-center">QTY</th>
                     <th width="11%">
                         <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'sppm_date', 'sort_dir' => ($sortBy == 'sppm_date' && $sortDir == 'asc') ? 'desc' : 'asc']) }}" class="text-dark text-decoration-none d-flex align-items-center">
@@ -203,7 +222,7 @@
                             @endif
                         </a>
                     </th>
-                    <th width="13%">
+                    <th width="12%">
                         <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'created_at', 'sort_dir' => ($sortBy == 'created_at' && $sortDir == 'asc') ? 'desc' : 'asc']) }}" class="text-dark text-decoration-none d-flex align-items-center">
                             Pembaruan Terakhir
                             @if($sortBy == 'created_at')
@@ -219,6 +238,9 @@
             </thead>
             <tbody>
                 @forelse($outbounds as $sppm)
+                @php
+                    $allOutStocks = $sppm->logs->flatMap->outStocks;
+                @endphp
                 <tr class="main-row">
                     @can('Outbound Delete')
                     <td class="text-center px-2">
@@ -239,9 +261,8 @@
                         <i class="fa-solid fa-map-location-dot me-1 opacity-50"></i> {{ $sppm->destination->name ?? 'Tidak Diketahui' }}
                     </td>
                     <td>
-                        <!-- STYLING BADGE KATEGORI MEMBUNGKUS TEKS -->
                         @if($sppm->main_category != '-')
-                            <span class="badge bg-light text-dark border border-secondary-subtle px-2 py-1 fw-semibold" style="font-size: 0.75rem;">
+                            <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 0.75rem;">
                                 {{ $sppm->main_category }}
                             </span>
                         @else
@@ -273,29 +294,23 @@
                     <td class="text-center">
                         <div class="d-flex justify-content-center align-items-center flex-nowrap gap-1">
                             @if($sppm->status == 'completed')
-                                <a href="{{ route('outbounds.print', $sppm->id) }}" target="_blank" class="btn btn-sm btn-info text-white border-0 shadow-sm rounded-1 px-2 py-0.5" title="Cetak SPPM">
+                                <a href="{{ route('outbounds.print', $sppm->id) }}" target="_blank" class="btn btn-sm btn-info text-white border-0 shadow-sm rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Cetak SPPM">
                                     <i class="fa-solid fa-print"></i>
                                 </a>
                             @endif
-                            
-                            {{-- <a href="{{ route('outbounds.show', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" title="Lihat Detail (Read-Only)">
+
+                            <a href="{{ route('outbounds.show', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Lihat Detail (Read-Only)">
                                 <i class="fa-solid fa-eye text-info"></i>
                             </a>
 
                             @can('Outbound Edit')
-                                @if($sppm->status != 'completed')
-                                <a href="{{ route('outbounds.edit', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" title="Edit / Koreksi Data">
-                                    <i class="fa-solid fa-pen text-theme"></i>
-                                </a>
-                                @endif
-                            @endcan --}}
-
-                            <a href="{{ route('outbounds.edit', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" title="Edit / Koreksi Data">
+                            <a href="{{ route('outbounds.edit', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Edit / Koreksi Data">
                                 <i class="fa-solid fa-pen text-theme"></i>
                             </a>
+                            @endcan
 
                             @can('Outbound Delete')
-                            <button type="button" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5 text-danger" title="Batalkan & Hapus Data" 
+                            <button type="button" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5 text-danger" style="font-size: 0.8rem;" title="Batalkan & Hapus Data" 
                                 onclick="deleteSingle({{ $sppm->id }}, '{{ $sppm->status }}')">
                                 <i class="fa-solid fa-trash"></i>
                             </button>
@@ -307,16 +322,23 @@
                     <td colspan="{{ auth()->user()->can('Outbound Delete') ? 9 : 8 }}" class="p-0 border-0">
                         <div class="collapse" id="collapseSppm{{ $sppm->id }}">
                             <div class="nested-table-container px-4 py-3">
-                                <h6 class="fw-bold text-danger mb-2" style="font-size: 0.8rem;"><i class="fa-solid fa-list-check me-1"></i> RINCIAN BARANG KELUAR</h6>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="fw-bold text-danger m-0" style="font-size: 0.8rem;"><i class="fa-solid fa-list-check me-1"></i> RINCIAN BARANG KELUAR</h6>
+                                    @if($sppm->status != 'completed')
+                                        @can('Outbound Edit')
+                                        <a href="{{ route('outbounds.edit', $sppm->id) }}" class="btn btn-sm btn-dark" style="font-size: 0.7rem;"><i class="fa-solid fa-pen-to-square me-1"></i> Finalisasi Dokumen</a>
+                                        @endcan
+                                    @endif
+                                </div>
                                 
                                 <div class="table-responsive bg-white border rounded">
                                     <table class="table nested-table mb-0 text-nowrap">
                                         <thead>
                                             <tr>
-                                                <th>Nama Barang / Varian</th>
-                                                <th class="text-center">Total Harga</th>
-                                                <th class="text-center text-primary border-start">Jumlah Keluar</th>
-                                                <th class="border-start">Potongan Nomor Seri (Fisik)</th>
+                                                <th width="36%">Nama Barang / Varian</th>
+                                                <th width="16%" class="text-end">Total Harga</th>
+                                                <th width="14%" class="text-center text-primary border-start">Jumlah Keluar</th>
+                                                <th width="34%" class="border-start">Potongan Nomor Seri (Fisik)</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -338,11 +360,11 @@
                                                 @endphp
                                                 
                                                 @if($isParentHeader)
-                                                    <tr class="row-parent-header bg-light">
+                                                    <tr class="row-parent-header">
                                                         <td class="fw-bold text-dark text-uppercase" style="font-size: 0.8rem;">
-                                                            <i class="fa-solid fa-folder-open text-theme me-2 opacity-75"></i> {{ $parentDetail->material->name }}
+                                                            <i class="fa-solid fa-folder-open text-danger me-2 opacity-75"></i> {{ $parentDetail->material->name }}
                                                         </td>
-                                                        <td class="text-center text-muted align-middle">-</td>
+                                                        <td class="text-end text-muted align-middle">-</td>
                                                         <td class="text-center border-start text-muted align-middle">-</td>
                                                         <td class="border-start text-muted align-middle">-</td>
                                                     </tr>
@@ -355,12 +377,16 @@
                                                         @endphp
                                                         
                                                         @foreach($sortedChildren as $childDetail)
+                                                            @php
+                                                                $childSerialStocks = $allOutStocks->where('material_id', $childDetail->material_id)
+                                                                    ->filter(fn($st) => !is_null($st->seri_awal) || !is_null($st->seri_akhir));
+                                                            @endphp
                                                             <tr>
                                                                 <td class="fw-semibold align-middle">
                                                                     <span style="margin-left: 1.5rem;"><i class="fa-solid fa-turn-up fa-rotate-90 text-muted me-2 opacity-50"></i></span>
                                                                     {{ $childDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $childDetail->material->satuan ?? '-' }})</span>
                                                                 </td>
-                                                                <td class="text-center text-muted align-middle">
+                                                                <td class="text-end text-muted align-middle">
                                                                     {{ $childDetail->harga_total > 0 ? 'Rp ' . number_format($childDetail->harga_total, 0, ',', '.') : '-' }}
                                                                 </td>
                                                                 <td class="text-center fw-bold text-primary bg-primary bg-opacity-10 border-start align-middle">
@@ -368,21 +394,18 @@
                                                                 </td>
                                                                 <td class="border-start align-middle">
                                                                     @if($sppm->status == 'completed' && $childDetail->material->pakai_seri == 1 && $childDetail->target_qty > 0)
-                                                                        @php
-                                                                            $outStocks = App\Models\OutStock::whereHas('outLog', function($q) use ($sppm) {
-                                                                                $q->where('out_sppm_id', $sppm->id);
-                                                                            })->where('material_id', $childDetail->material_id)->get();
-                                                                        @endphp
-                                                                        @forelse($outStocks as $st)
-                                                                            @if($st->seri_awal || $st->seri_akhir)
-                                                                                <span class="d-inline-block text-muted me-2 mb-1" style="font-size: 0.65rem; background:#f8fafc; border: 1px solid #e2e8f0; border-radius:4px; padding:2px 6px;">
-                                                                                    {!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!} 
-                                                                                    <span class="ms-1 fw-bold text-dark">({{ $st->qty_keluar }} pcs)</span>
-                                                                                </span>
-                                                                            @endif
-                                                                        @empty
+                                                                        @if($childSerialStocks->count() > 0)
+                                                                            <div class="d-flex flex-column align-items-start">
+                                                                                @foreach($childSerialStocks as $st)
+                                                                                    <span class="serial-range-pill">
+                                                                                        <span>{!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}</span>
+                                                                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ number_format($st->qty_keluar, 0, ',', '.') }}</span>
+                                                                                    </span>
+                                                                                @endforeach
+                                                                            </div>
+                                                                        @else
                                                                             <span class="text-muted fst-italic small">-</span>
-                                                                        @endforelse
+                                                                        @endif
                                                                     @elseif($sppm->status != 'completed')
                                                                         <span class="text-muted fst-italic small">Belum terpotong (Draft)</span>
                                                                     @else
@@ -394,12 +417,16 @@
                                                     @endif
                                                 
                                                 @else
+                                                    @php
+                                                        $parentSerialStocks = $allOutStocks->where('material_id', $parentDetail->material_id)
+                                                            ->filter(fn($st) => !is_null($st->seri_awal) || !is_null($st->seri_akhir));
+                                                    @endphp
                                                     <tr>
                                                         <td class="fw-semibold align-middle">
                                                             <i class="fa-solid fa-cube text-muted me-2 opacity-25"></i>
                                                             {{ $parentDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $parentDetail->material->satuan ?? '-' }})</span>
                                                         </td>
-                                                        <td class="text-center text-muted align-middle">
+                                                        <td class="text-end text-muted align-middle">
                                                             {{ $parentDetail->harga_total > 0 ? 'Rp ' . number_format($parentDetail->harga_total, 0, ',', '.') : '-' }}
                                                         </td>
                                                         <td class="text-center fw-bold text-primary bg-primary bg-opacity-10 border-start align-middle">
@@ -407,21 +434,18 @@
                                                         </td>
                                                         <td class="border-start align-middle">
                                                             @if($sppm->status == 'completed' && $parentDetail->material->pakai_seri == 1 && $parentDetail->target_qty > 0)
-                                                                @php
-                                                                    $outStocks = App\Models\OutStock::whereHas('outLog', function($q) use ($sppm) {
-                                                                        $q->where('out_sppm_id', $sppm->id);
-                                                                    })->where('material_id', $parentDetail->material_id)->get();
-                                                                @endphp
-                                                                @forelse($outStocks as $st)
-                                                                    @if($st->seri_awal || $st->seri_akhir)
-                                                                        <span class="d-inline-block text-muted me-2 mb-1" style="font-size: 0.65rem; background:#f8fafc; border: 1px solid #e2e8f0; border-radius:4px; padding:2px 6px;">
-                                                                            {!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!} 
-                                                                            <span class="ms-1 fw-bold text-dark">({{ $st->qty_keluar }} pcs)</span>
-                                                                        </span>
-                                                                    @endif
-                                                                @empty
+                                                                @if($parentSerialStocks->count() > 0)
+                                                                    <div class="d-flex flex-column align-items-start">
+                                                                        @foreach($parentSerialStocks as $st)
+                                                                            <span class="serial-range-pill">
+                                                                                <span>{!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}</span>
+                                                                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ number_format($st->qty_keluar, 0, ',', '.') }}</span>
+                                                                            </span>
+                                                                        @endforeach
+                                                                    </div>
+                                                                @else
                                                                     <span class="text-muted fst-italic small">-</span>
-                                                                @endforelse
+                                                                @endif
                                                             @elseif($sppm->status != 'completed')
                                                                 <span class="text-muted fst-italic small">Belum terpotong (Draft)</span>
                                                             @else
@@ -459,8 +483,13 @@
             </button>
             @endcan
         </div>
-        <div class="ms-auto">
-            {{ $outbounds->links('pagination::bootstrap-5') }}
+        <div class="ms-auto text-end">
+            <div class="text-muted small mb-1">
+                Menampilkan <strong>{{ $outbounds->firstItem() ?? 0 }}</strong> sampai <strong>{{ $outbounds->lastItem() ?? 0 }}</strong> dari <strong>{{ $outbounds->total() }}</strong> dokumen
+            </div>
+            <div>
+                {{ $outbounds->links('pagination::bootstrap-5') }}
+            </div>
         </div>
     </div>
 </form>
@@ -563,7 +592,6 @@
         const massActionArea = document.getElementById("massActionArea");
         const selectedCountSpan = document.getElementById("selectedCount");
 
-        // Fungsi untuk mengupdate tampilan tombol hapus massal
         function updateMassActionState() {
             let checkedCount = document.querySelectorAll(".item-checkbox:checked").length;
             selectedCountSpan.textContent = checkedCount;
@@ -574,11 +602,11 @@
                 massActionArea.classList.add("d-none");
             }
 
-            // Sync master checkbox state
-            checkAll.checked = (checkedCount > 0 && checkedCount === itemCheckboxes.length);
+            if (checkAll) {
+                checkAll.checked = (checkedCount > 0 && checkedCount === itemCheckboxes.length);
+            }
         }
 
-        // Event: Ketika master checkbox di-klik
         if (checkAll) {
             checkAll.addEventListener("change", function() {
                 itemCheckboxes.forEach(cb => cb.checked = this.checked);
@@ -586,15 +614,12 @@
             });
         }
 
-        // Event: Ketika individual checkbox di-klik
         itemCheckboxes.forEach(cb => {
             cb.addEventListener("change", updateMassActionState);
         });
     });
 
-    // Fungsi konfirmasi hapus massal
     function confirmMassDelete() {
-        // Cek apakah ada status 'completed' di antara yang dipilih
         let hasCompleted = false;
         document.querySelectorAll(".item-checkbox:checked").forEach(cb => {
             if (cb.dataset.status === 'completed') {
@@ -612,7 +637,6 @@
         }
     }
 
-    // Fungsi trigger hapus satuan (menghindari conflict dengan form pembungkus)
     function deleteSingle(id, status) {
         let msg = status === 'completed' ? 
             'Yakin membatalkan SPPM Final ini? Seluruh pemotongan stok & nomor seri akan dikembalikan ke gudang secara utuh.' : 
@@ -620,7 +644,7 @@
         
         if (confirm(msg)) {
             let form = document.getElementById('singleDeleteForm');
-            form.action = '/outbounds/' + id; // Sesuaikan jika ada prefix base_url
+            form.action = '/outbounds/' + id;
             form.submit();
         }
     }

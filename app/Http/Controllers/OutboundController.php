@@ -669,17 +669,9 @@ class OutboundController extends Controller
 
     public function show($id)
     {
-        $outbound = OutSppm::with(['details.material', 'logs.outStocks'])->findOrFail($id);
-        
-        $categories = MaterialCategory::orderBy('nomor_urut', 'asc')->get();
-        $destinations = Destination::orderBy('nomor_urut', 'asc')->get();
-        
-        $firstDetail = $outbound->details->first();
-        $selectedCategoryId = $firstDetail ? $firstDetail->material->material_category_id : null;
+        $outbound = OutSppm::with(['destination', 'details.material', 'logs.outStocks', 'updater'])->findOrFail($id);
 
-        $isReadonly = true;
-
-        return view('outbound.form', compact('categories', 'destinations', 'outbound', 'selectedCategoryId', 'isReadonly'));
+        return view('outbound.show', compact('outbound'));
     }
 
     public function destroy($id)
