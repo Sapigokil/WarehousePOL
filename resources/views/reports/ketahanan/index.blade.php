@@ -52,7 +52,7 @@
     <li class="nav-item">
         <a class="nav-link {{ $activeTab === 'experimental' ? 'active' : '' }}"
            href="{{ route('ketahanan.index', array_filter(['tab' => 'experimental', 'category_id' => $categoryId, 'status' => $statusFilter, 'search' => $search])) }}">
-            <i class="fa-solid fa-flask-vial me-1 text-primary"></i> Experimental (Year-to-Year {{ $lastYear }} vs {{ $thisYear }})
+            <i class="fa-solid fa-flask-vial me-1 text-primary"></i> Experimental (Year-to-Year {{ $lastYear }} – {{ $nextYear }})
             <span class="badge bg-primary bg-opacity-10 text-primary border border-primary ms-1">Beta</span>
         </a>
     </li>
@@ -253,12 +253,15 @@
         </div>
     @else
         <!-- =============================================================== -->
-        <!-- TAB 2: EXPERIMENTAL (YEAR-TO-YEAR JAN-DES + COLLAPSIBLE CURVE)  -->
+        <!-- TAB 2: EXPERIMENTAL (YEAR-TO-YEAR 3-LINE + COLLAPSIBLE CURVE)   -->
         <!-- =============================================================== -->
         <div class="alert alert-primary bg-primary bg-opacity-10 border-0 text-dark py-2 px-3 mb-3 d-flex align-items-start gap-2" style="font-size: 0.8rem;">
             <i class="fa-solid fa-flask-vial text-primary mt-1"></i>
             <div>
-                <strong>Perbandingan Year-to-Year ({{ $lastYear }} vs {{ $thisYear }}):</strong> Membandingkan siklus kalender <strong>Januari – Desember</strong> tahun lalu terhadap tahun ini. <strong>Klik pada baris materiil</strong> untuk melihat kurva penggunaan bulanan (<span class="text-danger fw-bold">Garis Merah</span> = {{ $lastYear }}, <span class="text-primary fw-bold">Garis Biru</span> = {{ $thisYear }} &amp; proyeksi hingga stok habis).
+                <strong>Perbandingan Year-to-Year (Januari – Desember):</strong> <strong>Klik pada baris materiil</strong> untuk melihat kurva 3 garis:
+                <span class="text-danger fw-bold">Garis Merah</span> = Tahun Lalu ({{ $lastYear }}),
+                <span class="text-primary fw-bold">Garis Biru</span> = Tahun Ini ({{ $thisYear }}), dan
+                <span class="text-success fw-bold">Garis Hijau</span> = Proyeksi Tahun Depan ({{ $nextYear }}) — berhenti otomatis di bulan saat stok habis.
             </div>
         </div>
 
@@ -338,7 +341,7 @@
                             </td>
                         </tr>
 
-                        <!-- COLLAPSIBLE DETAIL ROW: KURVA PENGGUNAAN BULANAN -->
+                        <!-- COLLAPSIBLE DETAIL ROW: KURVA PENGGUNAAN BULANAN (3 GARIS) -->
                         <tr class="collapse exp-detail-collapse" id="{{ $collapseId }}" data-canvas-id="{{ $canvasId }}">
                             <td colspan="7" class="p-0">
                                 <div class="detail-collapse-box p-3 p-md-4">
@@ -348,8 +351,9 @@
                                                 <i class="fa-solid fa-chart-area text-primary me-1"></i> Kurva Penggunaan Bulanan (Jan – Des): {{ $material->name }}
                                             </h6>
                                             <small class="text-muted" style="font-size: 0.75rem;">
-                                                <span class="text-danger fw-bold">● Garis Merah:</span> Aktual {{ $lastYear }} &nbsp;|&nbsp;
-                                                <span class="text-primary fw-bold">● Garis Biru:</span> Aktual &amp; Proyeksi {{ $thisYear }} (berhenti saat stok habis)
+                                                <span class="text-danger fw-bold">● Merah:</span> Aktual {{ $lastYear }} &nbsp;|&nbsp;
+                                                <span class="text-primary fw-bold">● Biru:</span> Tahun Ini ({{ $thisYear }}) &nbsp;|&nbsp;
+                                                <span class="text-success fw-bold">● Hijau:</span> Proyeksi Tahun Depan ({{ $nextYear }}) &mdash; berhenti saat stok habis
                                             </small>
                                         </div>
                                         <div class="d-flex flex-wrap gap-2" style="font-size: 0.75rem;">
@@ -362,7 +366,7 @@
                                         </div>
                                     </div>
 
-                                    <div class="bg-white border rounded p-3" style="position: relative; height: 260px; width: 100%;">
+                                    <div class="bg-white border rounded p-3" style="position: relative; height: 270px; width: 100%;">
                                         <canvas id="{{ $canvasId }}" data-chart='@json($material->chart_payload)'></canvas>
                                     </div>
                                 </div>
@@ -406,26 +410,41 @@ document.addEventListener('DOMContentLoaded', function () {
             const payload = JSON.parse(canvas.dataset.chart || '{}');
             const redSeries = payload.red_series || [];
             const blueSeries = payload.blue_series || [];
+            const greenSeries = payload.green_series || [];
             const currentMoIdx = payload.current_mo_idx ?? 0;
+            const stopYear = payload.stop_year; // 'this' atau 'next' atau null
             const stopMoIdx = payload.stop_mo_idx;
             const satuan = payload.satuan || '';
 
-            // Sorot titik besar pada bulan dimana stok habis
+            // Styling titik untuk Garis Biru (Tahun Ini)
             const bluePointRadius = blueSeries.map(function (val, idx) {
                 if (val === null) return 0;
-                if (stopMoIdx !== null && idx === stopMoIdx) return 7;
+                if (stopYear === 'this' && stopMoIdx !== null && idx === stopMoIdx) return 7;
                 return 4;
             });
-
             const bluePointBg = blueSeries.map(function (val, idx) {
-                if (stopMoIdx !== null && idx === stopMoIdx) return '#dc2626';
+                if (stopYear === 'this' && stopMoIdx !== null && idx === stopMoIdx) return '#dc2626';
                 if (idx > currentMoIdx) return '#ffffff';
                 return '#0d6efd';
             });
-
             const bluePointBorder = blueSeries.map(function (val, idx) {
-                if (stopMoIdx !== null && idx === stopMoIdx) return '#991b1b';
+                if (stopYear === 'this' && stopMoIdx !== null && idx === stopMoIdx) return '#991b1b';
                 return '#0d6efd';
+            });
+
+            // Styling titik untuk Garis Hijau (Tahun Depan)
+            const greenPointRadius = greenSeries.map(function (val, idx) {
+                if (val === null) return 0;
+                if (stopYear === 'next' && stopMoIdx !== null && idx === stopMoIdx) return 7;
+                return 4;
+            });
+            const greenPointBg = greenSeries.map(function (val, idx) {
+                if (stopYear === 'next' && stopMoIdx !== null && idx === stopMoIdx) return '#dc2626';
+                return '#ffffff';
+            });
+            const greenPointBorder = greenSeries.map(function (val, idx) {
+                if (stopYear === 'next' && stopMoIdx !== null && idx === stopMoIdx) return '#991b1b';
+                return '#16a34a';
             });
 
             renderedCharts[canvasId] = new Chart(canvas.getContext('2d'), {
@@ -446,7 +465,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             fill: false
                         },
                         {
-                            label: payload.this_year_label || 'Tahun Ini (Stop saat Stok Habis)',
+                            label: payload.this_year_label || 'Tahun Ini',
                             data: blueSeries,
                             borderColor: '#0d6efd',
                             backgroundColor: 'rgba(13, 110, 253, 0.10)',
@@ -460,11 +479,26 @@ document.addEventListener('DOMContentLoaded', function () {
                             spanGaps: false,
                             fill: true,
                             segment: {
-                                // Garis putus-putus untuk bulan proyeksi setelah bulan berjalan
                                 borderDash: function (ctx) {
                                     return ctx.p0DataIndex >= currentMoIdx ? [6, 4] : undefined;
                                 }
                             }
+                        },
+                        {
+                            label: payload.next_year_label || 'Tahun Depan',
+                            data: greenSeries,
+                            borderColor: '#16a34a',
+                            backgroundColor: 'rgba(22, 163, 74, 0.08)',
+                            borderWidth: 2.5,
+                            borderDash: [6, 4],
+                            pointRadius: greenPointRadius,
+                            pointHoverRadius: 7,
+                            pointBackgroundColor: greenPointBg,
+                            pointBorderColor: greenPointBorder,
+                            pointBorderWidth: 2,
+                            tension: 0.25,
+                            spanGaps: false,
+                            fill: false
                         }
                     ]
                 },
@@ -492,12 +526,18 @@ document.addEventListener('DOMContentLoaded', function () {
                                     const valFormatted = new Intl.NumberFormat('id-ID').format(context.parsed.y);
                                     let suffix = '';
                                     if (context.datasetIndex === 1) {
-                                        if (stopMoIdx !== null && context.dataIndex === stopMoIdx) {
+                                        if (stopYear === 'this' && stopMoIdx !== null && context.dataIndex === stopMoIdx) {
                                             suffix = ' (STOK HABIS DI BULAN INI)';
                                         } else if (context.dataIndex > currentMoIdx) {
                                             suffix = ' (Proyeksi)';
                                         } else {
                                             suffix = ' (Aktual)';
+                                        }
+                                    } else if (context.datasetIndex === 2) {
+                                        if (stopYear === 'next' && stopMoIdx !== null && context.dataIndex === stopMoIdx) {
+                                            suffix = ' (STOK HABIS DI BULAN INI)';
+                                        } else {
+                                            suffix = ' (Proyeksi)';
                                         }
                                     }
                                     return context.dataset.label + ': ' + valFormatted + ' ' + satuan + suffix;

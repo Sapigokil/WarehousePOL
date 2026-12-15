@@ -25,7 +25,7 @@ class KetahananController extends Controller
     }
 
     /**
-     * Menampilkan Halaman Analitik Ketahanan Stok Gudang (Tab Standar & Tab Experimental YoY)
+     * Menampilkan Halaman Analitik Ketahanan Stok Gudang (Tab Standar & Tab Experimental YoY 3-Line)
      */
     public function index(Request $request)
     {
@@ -57,6 +57,7 @@ class KetahananController extends Controller
         $now = Carbon::now();
         $thisYear = (int) $now->year;
         $lastYear = $thisYear - 1;
+        $nextYear = $thisYear + 1;
         $currentMonth = (int) $now->month;
 
         $yoyRows = DB::table('out_details')
@@ -204,7 +205,7 @@ class KetahananController extends Controller
             }
 
             // =================================================================
-            // B. PERHITUNGAN TAB 2: EXPERIMENTAL (YEAR-TO-YEAR JAN-DES + KURVA)
+            // B. PERHITUNGAN TAB 2: EXPERIMENTAL (YEAR-TO-YEAR 3-LINE)
             // =================================================================
             $yoy = $yoyMap[$mat->id] ?? [
                 'last_by_month' => array_fill(1, 12, 0),
@@ -240,13 +241,18 @@ class KetahananController extends Controller
                 $mat->exp_pattern = 'Rutin (' . $yoy['last_active'] . ' bln/' . $lastYear . ')';
             }
 
-            // Susun data array grafik Jan-Des (index 0..11)
-            // Garis Merah: Tahun Lalu (Jan - Des penuh)
+            // Susun 3 array grafik Jan-Des (index 0..11)
+            // 1. Garis Merah: Tahun Lalu (Jan - Des penuh)
             $redSeries = array_values($yoy['last_by_month']);
 
-            // Garis Biru: Tahun Ini (Jan s/d bulan berjalan aktual, lalu proyeksi pola tahun lalu, STOP saat stok habis)
+            // 2. Garis Biru: Tahun Ini (Jan s/d bulan berjalan aktual, lalu proyeksi sisa tahun ini)
             $blueSeries = array_fill(0, 12, null);
-            $stopMonthIndex = null; // 0..11 jika stok habis di dalam Jan-Des tahun ini
+
+            // 3. Garis Hijau: Tahun Depan (Jan - Des tahun depan jika stok masih bertahan melewati Des tahun ini)
+            $greenSeries = array_fill(0, 12, null);
+
+            $stopYear = null;        // 'this' atau 'next'
+            $stopMonthIndex = null;  // 0..11 pada tahun tempat stok habis
             $depletionStep = null;
             $depletionDate = null;
             $shortageAtDepletion = 0;
@@ -257,8 +263,9 @@ class KetahananController extends Controller
             }
 
             if ($stok <= 0) {
-                // Stok sudah 0 sekarang: tampilkan realisasi bulan berjalan lalu STOP garis biru
+                // Stok sudah 0 sekarang: tampilkan realisasi bulan berjalan lalu STOP di Garis Biru
                 $blueSeries[$currentMonth - 1] = $yoy['this_by_month'][$currentMonth];
+                $stopYear = 'this';
                 $stopMonthIndex = $currentMonth - 1;
                 $depletionStep = 0;
                 $depletionDate = $now->copy();
@@ -272,12 +279,15 @@ class KetahananController extends Controller
             } elseif ($yoy['last_total'] <= 0) {
                 // Tidak ada histori keluar pada tahun lalu -> proyeksikan dengan rate_usage manual
                 $simStock = $stok;
+
+                // Simulasi Tahun Ini (Garis Biru)
                 for ($m = $currentMonth; $m <= 12; $m++) {
                     $actualMo = ($m === $currentMonth) ? $yoy['this_by_month'][$m] : 0;
                     $remNeed = ($m === $currentMonth) ? max(0, $rate - $actualMo) : $rate;
 
                     if ($simStock <= $remNeed) {
                         $blueSeries[$m - 1] = $actualMo + $simStock;
+                        $stopYear = 'this';
                         $stopMonthIndex = $m - 1;
                         $depletionStep = $m - $currentMonth;
                         $depletionDate = Carbon::create($thisYear, $m, 1);
@@ -290,13 +300,33 @@ class KetahananController extends Controller
                     $simStock -= $remNeed;
                 }
 
+                // Lanjut ke Tahun Depan (Garis Hijau) jika stok masih ada
+                if ($stopYear === null && $simStock > 0) {
+                    $monthsPassedThisYear = (12 - $currentMonth) + 1;
+                    for ($m = 1; $m <= 12; $m++) {
+                        if ($simStock <= $rate) {
+                            $greenSeries[$m - 1] = $simStock;
+                            $stopYear = 'next';
+                            $stopMonthIndex = $m - 1;
+                            $depletionStep = $monthsPassedThisYear + ($m - 1);
+                            $depletionDate = Carbon::create($nextYear, $m, 1);
+                            $shortageAtDepletion = $rate - $simStock;
+                            $simStock = 0;
+                            break;
+                        }
+
+                        $greenSeries[$m - 1] = $rate;
+                        $simStock -= $rate;
+                    }
+                }
+
                 $fallbackMonths = round($stok / $rate, 1);
                 $mat->exp_shortage_qty = $shortageAtDepletion;
 
                 if ($depletionDate !== null) {
                     $mat->exp_depletion_label = $this->getIndoMonthShort((int) $depletionDate->month) . ' ' . $depletionDate->year;
                 } else {
-                    $mat->exp_depletion_label = 'Bertahan > Des ' . $thisYear;
+                    $mat->exp_depletion_label = '> Des ' . $nextYear;
                 }
 
                 if ($fallbackMonths < 2) {
@@ -316,7 +346,7 @@ class KetahananController extends Controller
                 // Simulasi Year-to-Year berbasis pola bulanan Tahun Lalu
                 $simStock = $stok;
 
-                // 1) Simulasi sisa tahun ini (bulan berjalan s/d Desember) untuk grafik Jan-Des & deteksi stop point
+                // 1) Simulasi sisa Tahun Ini (Garis Biru: bulan berjalan s/d Desember)
                 for ($m = $currentMonth; $m <= 12; $m++) {
                     $baselineDemand = $yoy['last_by_month'][$m];
 
@@ -327,6 +357,7 @@ class KetahananController extends Controller
                         if ($remDemand > 0) {
                             if ($simStock <= $remDemand) {
                                 $blueSeries[$m - 1] = $actualThisMo + $simStock;
+                                $stopYear = 'this';
                                 $stopMonthIndex = $m - 1;
                                 $depletionStep = 0;
                                 $depletionDate = Carbon::create($thisYear, $m, 1);
@@ -343,6 +374,7 @@ class KetahananController extends Controller
                         if ($baselineDemand > 0) {
                             if ($simStock <= $baselineDemand) {
                                 $blueSeries[$m - 1] = $simStock;
+                                $stopYear = 'this';
                                 $stopMonthIndex = $m - 1;
                                 $depletionStep = $m - $currentMonth;
                                 $depletionDate = Carbon::create($thisYear, $m, 1);
@@ -358,23 +390,27 @@ class KetahananController extends Controller
                     }
                 }
 
-                // 2) Jika stok masih tersisa melewati Desember tahun ini, lanjutkan simulasi ke tahun berikutnya (s/d 24 bulan total)
-                if ($depletionDate === null && $simStock > 0) {
+                // 2) Simulasi Tahun Depan (Garis Hijau: Januari s/d Desember tahun depan) jika stok masih ada
+                if ($stopYear === null && $simStock > 0) {
                     $monthsPassedThisYear = (12 - $currentMonth) + 1;
-                    for ($nextStep = 0; $nextStep < 18; $nextStep++) {
-                        $targetDate = Carbon::create($thisYear + 1, 1, 1)->addMonths($nextStep);
-                        $targetMo = (int) $targetDate->month;
-                        $baselineDemand = $yoy['last_by_month'][$targetMo];
+                    for ($m = 1; $m <= 12; $m++) {
+                        $baselineDemand = $yoy['last_by_month'][$m];
 
                         if ($baselineDemand > 0) {
                             if ($simStock <= $baselineDemand) {
-                                $depletionStep = $monthsPassedThisYear + $nextStep;
-                                $depletionDate = $targetDate;
+                                $greenSeries[$m - 1] = $simStock;
+                                $stopYear = 'next';
+                                $stopMonthIndex = $m - 1;
+                                $depletionStep = $monthsPassedThisYear + ($m - 1);
+                                $depletionDate = Carbon::create($nextYear, $m, 1);
                                 $shortageAtDepletion = $baselineDemand - $simStock;
                                 $simStock = 0;
                                 break;
                             }
                             $simStock -= $baselineDemand;
+                            $greenSeries[$m - 1] = $baselineDemand;
+                        } else {
+                            $greenSeries[$m - 1] = 0;
                         }
                     }
                 }
@@ -383,7 +419,7 @@ class KetahananController extends Controller
                     $mat->exp_depletion_label = $this->getIndoMonthShort((int) $depletionDate->month) . ' ' . $depletionDate->year;
                     $mat->exp_shortage_qty = $shortageAtDepletion;
                 } else {
-                    $mat->exp_depletion_label = '> Des ' . ($thisYear + 1);
+                    $mat->exp_depletion_label = '> Des ' . $nextYear;
                     $mat->exp_shortage_qty = 0;
                 }
 
@@ -415,13 +451,16 @@ class KetahananController extends Controller
                 }
             }
 
-            // Payload JSON untuk grafik kurva tiap baris
+            // Payload JSON untuk grafik kurva 3 garis tiap baris
             $mat->chart_payload = [
                 'last_year_label' => 'Tahun Lalu (' . $lastYear . ')',
                 'this_year_label' => 'Tahun Ini (' . $thisYear . ')',
+                'next_year_label' => 'Tahun Depan (' . $nextYear . ')',
                 'red_series'      => $redSeries,
                 'blue_series'     => $blueSeries,
+                'green_series'    => $greenSeries,
                 'current_mo_idx'  => $currentMonth - 1,
+                'stop_year'       => $stopYear,
                 'stop_mo_idx'     => $stopMonthIndex,
                 'satuan'          => $mat->satuan,
             ];
@@ -447,6 +486,7 @@ class KetahananController extends Controller
             'activeTab',
             'thisYear',
             'lastYear',
+            'nextYear',
             'search',
             'categoryId',
             'statusFilter'
