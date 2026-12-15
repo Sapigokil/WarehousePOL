@@ -19,7 +19,7 @@ use App\Imports\InboundImport;
 
 class InboundController extends Controller
 {
-    private $inboundMode = 'mode-1'; 
+    private $inboundMode = 'mode-1';
 
     /**
      * Fungsi Helper Privat untuk Mencatat Log Sistem
@@ -39,45 +39,105 @@ class InboundController extends Controller
         ]);
     }
 
+    /**
+     * Helper Parsing & Validasi Ketat Multi Rentang Seri per Item
+     */
+    private function parseAndValidateSerialRanges(array $rawRanges, int $expectedQty, string $materialName, string $contextLabel): array
+    {
+        $parsed = [];
+        $totalSerialQty = 0;
+
+        foreach ($rawRanges as $idx => $range) {
+            $prefix = isset($range['prefix']) && trim((string) $range['prefix']) !== '' ? strtoupper(trim((string) $range['prefix'])) : null;
+            $startStr = isset($range['start']) ? preg_replace('/\D/', '', (string) $range['start']) : '';
+            $endStr = isset($range['end']) ? preg_replace('/\D/', '', (string) $range['end']) : '';
+
+            if ($startStr === '' && $endStr === '') {
+                continue;
+            }
+
+            if ($startStr === '' || $endStr === '') {
+                throw new \InvalidArgumentException("GAGAL! Rentang seri ke-" . ($idx + 1) . " ({$contextLabel}) pada materiil {$materialName} belum lengkap (Seri Awal & Akhir wajib diisi).");
+            }
+
+            $start = (int) $startStr;
+            $end = (int) $endStr;
+
+            if ($end < $start) {
+                throw new \InvalidArgumentException("GAGAL! Nomor seri Akhir ({$endStr}) tidak boleh lebih kecil dari Awal ({$startStr}) pada materiil {$materialName} ({$contextLabel}).");
+            }
+
+            $rangeQty = ($end - $start) + 1;
+
+            foreach ($parsed as $prev) {
+                if ($prev['prefix'] === $prefix && $prev['start'] <= $end && $prev['end'] >= $start) {
+                    throw new \InvalidArgumentException("GAGAL! Terdapat rentang seri yang bertabrakan/tumpang tindih secara internal ({$startStr} - {$endStr}) pada materiil {$materialName} ({$contextLabel}).");
+                }
+            }
+
+            $parsed[] = [
+                'prefix' => $prefix,
+                'start'  => $start,
+                'end'    => $end,
+                'qty'    => $rangeQty,
+            ];
+            $totalSerialQty += $rangeQty;
+        }
+
+        if ($expectedQty > 0 && count($parsed) === 0) {
+            throw new \InvalidArgumentException("GAGAL! Materiil {$materialName} ({$contextLabel}) memiliki jumlah " . number_format($expectedQty, 0, ',', '.') . " tetapi rentang nomor seri belum diisi.");
+        }
+
+        if ($totalSerialQty !== $expectedQty) {
+            $diff = $totalSerialQty - $expectedQty;
+            $diffText = $diff > 0 ? "lebih +" . number_format($diff, 0, ',', '.') : "kurang " . number_format($diff, 0, ',', '.');
+            throw new \InvalidArgumentException("DITOLAK! Jumlah rentang seri {$materialName} ({$contextLabel}) adalah " . number_format($totalSerialQty, 0, ',', '.') . ", tidak cocok dengan jumlah barang " . number_format($expectedQty, 0, ',', '.') . " ({$diffText}).");
+        }
+
+        return $parsed;
+    }
+
     public function index(Request $request)
     {
         $search = $request->input('search');
         $limit = $request->input('limit', 10);
         $category_id = $request->input('category_id');
         $bulan = $request->input('bulan');
-        
-        // Default tahun ke tahun saat ini
         $tahun = $request->input('tahun', date('Y'));
         $perPage = $limit === 'all' ? 999999 : $limit;
 
-        // Default sort ke sppm_no (terbesar)
         $sortBy = $request->input('sort_by', 'sppm_no');
         $sortDir = $request->input('sort_dir', 'desc');
 
-        $allowedSortColumns = ['sppm_no', 'sppm_date', 'created_at']; 
+        $allowedSortColumns = ['sppm_no', 'sppm_date', 'created_at'];
         if (!in_array($sortBy, $allowedSortColumns)) {
             $sortBy = 'sppm_no';
         }
-        
+
         $sortDir = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
 
         $query = InSppm::with([
-                'category', 'warehouse', 'details.material', 
-                'logs' => function($q) { $q->orderBy('batch_number', 'asc'); }, 
-                'logs.stocks', 'updater', 'creator'  
+                'category', 'warehouse', 'details.material',
+                'logs' => function($q) { $q->orderBy('batch_number', 'asc'); },
+                'logs.stocks', 'updater', 'creator'
             ])
             ->when($search, function ($query, $search) {
                 return $query->where(function($q) use ($search) {
+                    $cleanSearch = str_replace('.', '', $search);
                     $q->where('sppm_no', 'like', '%' . $search . '%')
                     ->orWhereHas('details.material', function($q2) use ($search) {
                         $q2->where('name', 'like', '%' . $search . '%')
                             ->orWhere('code', 'like', '%' . $search . '%');
                     })
-                    ->orWhereHas('details', function($q3) use ($search) {
-                        $cleanSearch = str_replace('.', '', $search);
+                    ->orWhereHas('details', function($q3) use ($search, $cleanSearch) {
                         $q3->where('sppm_serial_start', 'like', '%' . $cleanSearch . '%')
                             ->orWhere('sppm_serial_end', 'like', '%' . $cleanSearch . '%')
                             ->orWhere('sppm_serial_prefix', 'like', '%' . $search . '%');
+                    })
+                    ->orWhereHas('logs.stocks', function($q4) use ($search, $cleanSearch) {
+                        $q4->where('serial_start', 'like', '%' . $cleanSearch . '%')
+                            ->orWhere('serial_end', 'like', '%' . $cleanSearch . '%')
+                            ->orWhere('serial_prefix', 'like', '%' . $search . '%');
                     });
                 });
             })
@@ -91,7 +151,6 @@ class InboundController extends Controller
                 return $query->whereYear('sppm_date', $tahun);
             });
 
-        // Logika Sorting Algoritma Matematika khusus untuk Kolom SPPM NO
         if ($sortBy === 'sppm_no') {
             $query->orderByRaw("CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(sppm_no, '/', 2), '/', -1) AS UNSIGNED) $sortDir");
         } else {
@@ -99,24 +158,19 @@ class InboundController extends Controller
         }
 
         $sppms = $query->paginate($perPage)->withQueryString();
-
         $categories = MaterialCategory::orderBy('nomor_urut', 'asc')->get();
-        
-        // Mengambil daftar tahun yang tersedia dari data sppm_date
+
         $availableYears = InSppm::selectRaw('YEAR(sppm_date) as year')
             ->distinct()
             ->orderBy('year', 'desc')
             ->pluck('year');
 
-        // Memastikan tahun berjalan tetap ada di dropdown opsi pilihan filter
         $currentYear = (int) date('Y');
         if (!$availableYears->contains($currentYear)) {
             $availableYears->prepend($currentYear);
         }
 
-        // Tambahkan tepat sebelum return view('inbound.index', ...)
         $sppms->getCollection()->transform(function ($sppm) {
-            // Cari detail pertama yang target_qty nya lebih dari 0
             $firstValidDetail = $sppm->details->first(function ($detail) {
                 return (int) $detail->target_qty > 0;
             });
@@ -127,8 +181,8 @@ class InboundController extends Controller
         });
 
         return view('inbound.index', compact(
-            'sppms', 'categories', 'search', 'limit', 
-            'category_id', 'bulan', 'tahun', 'availableYears', 
+            'sppms', 'categories', 'search', 'limit',
+            'category_id', 'bulan', 'tahun', 'availableYears',
             'sortBy', 'sortDir'
         ));
     }
@@ -136,9 +190,9 @@ class InboundController extends Controller
     public function create()
     {
         $categories = MaterialCategory::orderBy('nomor_urut', 'asc')->get();
-        $warehouses = Warehouse::orderBy('id', 'asc')->get(); 
+        $warehouses = Warehouse::orderBy('id', 'asc')->get();
         $inboundMode = $this->inboundMode;
-        
+
         $inboundSetting = \App\Models\Setting::where('key', 'inbound_mode')->value('value') ?? 'mode-1';
         $maxBatchSetting = \App\Models\Setting::where('key', 'max_batch')->value('value') ?? 5;
 
@@ -156,11 +210,110 @@ class InboundController extends Controller
             'file_lampiran'        => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'items'                => 'required|array',
             'items.*.material_id'  => 'required|exists:materials,id',
-            'items.*.target_qty'   => 'nullable|numeric|min:0', 
+            'items.*.target_qty'   => 'nullable|numeric|min:0',
         ]);
 
         $currentMode = $request->input('inbound_mode');
         $batchDate = $currentMode === 'mode-2' ? $request->input('batch_date') : $request->sppm_date;
+
+        $materialsMap = Material::whereIn('id', collect($request->items)->pluck('material_id'))->get()->keyBy('id');
+
+        // Cari kuantitas induk (ismain = 1) untuk validasi item linked (jmlxinduk = 1)
+        $mainTargetQty = null;
+        $mainReceivedQty = null;
+        foreach ($request->items as $item) {
+            $mat = $materialsMap->get($item['material_id']);
+            if ($mat && (int) $mat->ismain === 1 && isset($item['target_qty'])) {
+                $mainTargetQty = (int) $item['target_qty'];
+                $mainReceivedQty = $currentMode === 'mode-1' ? $mainTargetQty : (int) ($item['qty_received'] ?? 0);
+                break;
+            }
+        }
+
+        // Validasi menyeluruh seluruh baris sebelum penyimpanan
+        $validatedItems = [];
+        try {
+            foreach ($request->items as $key => $item) {
+                $matId = $item['material_id'];
+                $mat = $materialsMap->get($matId);
+                $matName = $mat ? $mat->name : "Material #{$matId}";
+                $hasTargetInput = array_key_exists('target_qty', $item);
+
+                $targetQty = $hasTargetInput ? (int) ($item['target_qty'] ?? 0) : 0;
+                $qtyReceived = $hasTargetInput
+                    ? ($currentMode === 'mode-1' ? $targetQty : (int) ($item['qty_received'] ?? 0))
+                    : 0;
+
+                // Cek sinkronisasi item linked
+                $isLinkedActive = isset($item['is_linked']) ? ((int) $item['is_linked'] === 1) : ((int) ($mat->jmlxinduk ?? 0) === 1);
+                if ($hasTargetInput && $isLinkedActive && $mainTargetQty !== null) {
+                    if ($targetQty !== $mainTargetQty) {
+                        throw new \InvalidArgumentException("DITOLAK! Jumlah SPPM item turunan/linked ({$matName}: {$targetQty}) tidak sesuai dengan total induk ({$mainTargetQty}).");
+                    }
+                    if ($currentMode === 'mode-2' && $mainReceivedQty !== null && $qtyReceived !== $mainReceivedQty) {
+                        throw new \InvalidArgumentException("DITOLAK! Jumlah diterima item turunan/linked ({$matName}: {$qtyReceived}) tidak sesuai dengan total induk ({$mainReceivedQty}).");
+                    }
+                }
+
+                $sppmRanges = [];
+                $realRanges = [];
+
+                if ($hasTargetInput && $mat && (int) $mat->pakai_seri === 1) {
+                    $rawSppmRanges = $item['sppm_serials'] ?? [];
+                    if (empty($rawSppmRanges) && (isset($item['sppm_serial_start']) || isset($item['sppm_serial_end']))) {
+                        $rawSppmRanges = [[
+                            'prefix' => $item['sppm_serial_prefix'] ?? null,
+                            'start'  => $item['sppm_serial_start'] ?? null,
+                            'end'    => $item['sppm_serial_end'] ?? null,
+                        ]];
+                    }
+                    $sppmRanges = $this->parseAndValidateSerialRanges($rawSppmRanges, $targetQty, $matName, 'Seri SPPM');
+
+                    if ($currentMode === 'mode-2') {
+                        $rawRealRanges = $item['real_serials'] ?? [];
+                        if (empty($rawRealRanges) && (isset($item['serial_start']) || isset($item['serial_end']))) {
+                            $rawRealRanges = [[
+                                'prefix' => $item['serial_prefix'] ?? null,
+                                'start'  => $item['serial_start'] ?? null,
+                                'end'    => $item['serial_end'] ?? null,
+                            ]];
+                        }
+                        $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap 1');
+                    } else {
+                        $realRanges = $sppmRanges;
+                    }
+
+                    // Cek Overlap di Database InStock untuk setiap rentang
+                    foreach ($realRanges as $rng) {
+                        $isOverlap = InStock::where('material_id', $matId)
+                            ->where('serial_prefix', $rng['prefix'])
+                            ->whereNotNull('serial_start')
+                            ->whereNotNull('serial_end')
+                            ->where('serial_start', '<=', $rng['end'])
+                            ->where('serial_end', '>=', $rng['start'])
+                            ->exists();
+
+                        if ($isOverlap) {
+                            $pLabel = $rng['prefix'] ?: '-';
+                            throw new \InvalidArgumentException("GAGAL! Rentang Nomor Seri ({$rng['start']} s/d {$rng['end']}) pada {$matName} (Prefix: {$pLabel}) tumpang tindih dengan stok yang sudah terdaftar.");
+                        }
+                    }
+                }
+
+                $validatedItems[$key] = [
+                    'material_id'  => $matId,
+                    'target_qty'   => $targetQty,
+                    'qty_received' => $qtyReceived,
+                    'qty_huruf'    => $item['qty_huruf'] ?? null,
+                    'harga_satuan' => $item['harga_satuan'] ?? 0,
+                    'harga_total'  => $item['harga_total'] ?? 0,
+                    'sppm_ranges'  => $sppmRanges,
+                    'real_ranges'  => $realRanges,
+                ];
+            }
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
 
         $lampiranPath = null;
         if ($request->hasFile('file_lampiran')) {
@@ -169,40 +322,14 @@ class InboundController extends Controller
             $lampiranPath = $file->storeAs('inbound_attachments', $filename, 'public');
         }
 
-        foreach ($request->items as $item) {
-            $prefix = $item['sppm_serial_prefix'] ?? $item['serial_prefix'] ?? null;
-            $startStr = $item['sppm_serial_start'] ?? $item['serial_start'] ?? null;
-            $endStr = $item['sppm_serial_end'] ?? $item['serial_end'] ?? null;
-
-            if ($startStr && $endStr) {
-                $start = (int) str_replace('.', '', $startStr);
-                $end = (int) str_replace('.', '', $endStr);
-
-                $isOverlap = InStock::where('material_id', $item['material_id'])
-                    ->where('serial_prefix', $prefix)
-                    ->whereNotNull('serial_start')
-                    ->whereNotNull('serial_end')
-                    ->where('serial_start', '<=', $end)
-                    ->where('serial_end', '>=', $start)
-                    ->exists();
-
-                if ($isOverlap) {
-                    if ($lampiranPath && Storage::disk('public')->exists($lampiranPath)) {
-                        Storage::disk('public')->delete($lampiranPath); 
-                    }
-                    return back()->withInput()->with('error', "GAGAL! Terdapat rentang Nomor Seri yang tumpang tindih (duplikat) pada Data Barang Masuk untuk prefix {$prefix}.");
-                }
-            }
-        }
-
-        DB::transaction(function () use ($request, $currentMode, $batchDate, $lampiranPath) {
+        DB::transaction(function () use ($request, $currentMode, $batchDate, $lampiranPath, $validatedItems) {
             $sppm = InSppm::create([
                 'sppm_no'              => $request->sppm_no,
                 'sppm_date'            => $request->sppm_date,
                 'material_category_id' => $request->material_category_id,
                 'warehouse_id'         => $request->warehouse_id,
                 'notes'                => $request->notes_manifes,
-                'file_lampiran'        => $lampiranPath, 
+                'file_lampiran'        => $lampiranPath,
                 'status'               => $currentMode === 'mode-1' ? 'completed' : 'pending',
                 'created_by'           => auth()->id(),
                 'updated_by'           => auth()->id()
@@ -218,45 +345,47 @@ class InboundController extends Controller
 
             $isAllCompleted = true;
 
-            foreach ($request->items as $item) {
-                $targetQty = (int) ($item['target_qty'] ?? 0);
-                $qtyReceived = $currentMode === 'mode-1' ? $targetQty : (int) ($item['qty_received'] ?? 0);
-                
-                $sppmPrefix = $item['sppm_serial_prefix'] ?? null;
-                $sppmStart = isset($item['sppm_serial_start']) ? (int) str_replace('.', '', $item['sppm_serial_start']) : null;
-                $sppmEnd = isset($item['sppm_serial_end']) ? (int) str_replace('.', '', $item['sppm_serial_end']) : null;
+            foreach ($validatedItems as $vItem) {
+                $firstSppm = $vItem['sppm_ranges'][0] ?? null;
 
-                $realPrefix = $item['serial_prefix'] ?? null;
-                $realStart = isset($item['serial_start']) ? (int) str_replace('.', '', $item['serial_start']) : null;
-                $realEnd = isset($item['serial_end']) ? (int) str_replace('.', '', $item['serial_end']) : null;
-
-                // Selalu simpan Detail untuk menampilkan semua list material di view
                 InDetail::create([
-                    'in_sppm_id'        => $sppm->id,
-                    'material_id'       => $item['material_id'],
-                    'target_qty'        => $targetQty,
-                    'qty_huruf'         => $item['qty_huruf'] ?? null,
-                    'harga_satuan'      => $item['harga_satuan'] ?? 0,
-                    'harga_total'       => $item['harga_total'] ?? 0,
-                    'sppm_serial_prefix'=> $sppmPrefix,
-                    'sppm_serial_start' => $sppmStart,
-                    'sppm_serial_end'   => $sppmEnd,
+                    'in_sppm_id'         => $sppm->id,
+                    'material_id'        => $vItem['material_id'],
+                    'target_qty'         => $vItem['target_qty'],
+                    'qty_huruf'          => $vItem['qty_huruf'],
+                    'harga_satuan'       => $vItem['harga_satuan'],
+                    'harga_total'        => $vItem['harga_total'],
+                    'sppm_serial_prefix' => $firstSppm['prefix'] ?? null,
+                    'sppm_serial_start'  => $firstSppm['start'] ?? null,
+                    'sppm_serial_end'    => $firstSppm['end'] ?? null,
                 ]);
 
-                if ($qtyReceived < $targetQty) {
+                if ($vItem['qty_received'] < $vItem['target_qty']) {
                     $isAllCompleted = false;
                 }
 
-                // Proses fisik stok gudang HANYA jika masuk
-                if ($qtyReceived > 0) {
-                    InStock::create([
-                        'in_log_id'    => $log->id,
-                        'material_id'  => $item['material_id'],
-                        'qty_received' => $qtyReceived,
-                        'serial_prefix'=> $currentMode === 'mode-2' ? $realPrefix : $sppmPrefix,
-                        'serial_start' => $currentMode === 'mode-2' ? $realStart : $sppmStart,
-                        'serial_end'   => $currentMode === 'mode-2' ? $realEnd : $sppmEnd,
-                    ]);
+                if ($vItem['qty_received'] > 0) {
+                    if (!empty($vItem['real_ranges'])) {
+                        foreach ($vItem['real_ranges'] as $rng) {
+                            InStock::create([
+                                'in_log_id'     => $log->id,
+                                'material_id'   => $vItem['material_id'],
+                                'qty_received'  => $rng['qty'],
+                                'serial_prefix' => $rng['prefix'],
+                                'serial_start'  => $rng['start'],
+                                'serial_end'    => $rng['end'],
+                            ]);
+                        }
+                    } else {
+                        InStock::create([
+                            'in_log_id'     => $log->id,
+                            'material_id'   => $vItem['material_id'],
+                            'qty_received'  => $vItem['qty_received'],
+                            'serial_prefix' => null,
+                            'serial_start'  => null,
+                            'serial_end'    => null,
+                        ]);
+                    }
                 }
             }
 
@@ -283,7 +412,7 @@ class InboundController extends Controller
         $inbound = InSppm::with(['details.material', 'logs' => function($q){
             $q->orderBy('batch_number', 'asc');
         }, 'logs.stocks'])->findOrFail($id);
-        
+
         $categories = MaterialCategory::orderBy('nomor_urut', 'asc')->get();
         $warehouses = Warehouse::orderBy('id', 'asc')->get();
         $inboundMode = $this->inboundMode ?? 'mode-1';
@@ -294,11 +423,8 @@ class InboundController extends Controller
     public function update(Request $request, $id)
     {
         $sppm = InSppm::with('details.material', 'logs.stocks')->findOrFail($id);
-        
-        // Ambil current mode dari request
         $currentMode = $request->input('inbound_mode', 'mode-1');
 
-        // 1. VALIDASI INPUT TERLINDUNGI
         if ($currentMode === 'mode-2') {
             $request->validate([
                 'batch_date' => 'required|date',
@@ -321,43 +447,115 @@ class InboundController extends Controller
             ]);
         }
 
-        // 2. PENGECEKAN DUPLIKASI NOMOR SERI
-        if ($request->has('items') && is_array($request->items)) {
+        $materialsMap = Material::whereIn('id', collect($request->items)->pluck('material_id'))->get()->keyBy('id');
+
+        $mainTargetQty = null;
+        $mainReceivedQty = null;
+        foreach ($request->items as $key => $item) {
+            $matId = $item['material_id'] ?? $key;
+            $mat = $materialsMap->get($matId);
+            if ($mat && (int) $mat->ismain === 1) {
+                if (isset($item['target_qty'])) {
+                    $mainTargetQty = (int) $item['target_qty'];
+                }
+                if (isset($item['qty_received'])) {
+                    $mainReceivedQty = (int) $item['qty_received'];
+                }
+                break;
+            }
+        }
+
+        $validatedItems = [];
+        try {
             foreach ($request->items as $key => $item) {
-                $matId = $item['material_id'] ?? $key; 
-                
-                $prefix   = $item['sppm_serial_prefix'] ?? $item['serial_prefix'] ?? null;
-                $startStr = $item['sppm_serial_start'] ?? $item['serial_start'] ?? null;
-                $endStr   = $item['sppm_serial_end'] ?? $item['serial_end'] ?? null;
+                $matId = $item['material_id'] ?? $key;
+                $mat = $materialsMap->get($matId);
+                $matName = $mat ? $mat->name : "Material #{$matId}";
 
-                if ($startStr && $endStr) {
-                    $start = (int) str_replace('.', '', $startStr);
-                    $end   = (int) str_replace('.', '', $endStr);
+                $hasTargetInput = array_key_exists('target_qty', $item);
+                $hasReceivedInput = array_key_exists('qty_received', $item);
 
-                    // Mengecek duplikasi pada InStock dengan mengecualikan dokumen SPPM yang sedang diedit
-                    $isOverlap = InStock::where('material_id', $matId)
-                        ->whereHas('log', function ($q) use ($sppm) {
-                            $q->where('in_sppm_id', '!=', $sppm->id);
-                        })
-                        ->where('serial_prefix', $prefix)
-                        ->whereNotNull('serial_start')
-                        ->whereNotNull('serial_end')
-                        ->where('serial_start', '<=', $end)
-                        ->where('serial_end', '>=', $start)
-                        ->exists();
+                $targetQty = $hasTargetInput ? (int) ($item['target_qty'] ?? 0) : 0;
+                $qtyReceived = $hasReceivedInput ? (int) ($item['qty_received'] ?? 0) : $targetQty;
 
-                    if ($isOverlap) {
-                        return back()->withInput()->with('error', "GAGAL UPDATE! Rentang Seri ({$startStr} s/d {$endStr}) duplikat dengan dokumen lain pada prefix {$prefix}.");
+                $isLinkedActive = isset($item['is_linked']) ? ((int) $item['is_linked'] === 1) : ((int) ($mat->jmlxinduk ?? 0) === 1);
+
+                if ($currentMode === 'mode-1' && $hasTargetInput && $isLinkedActive && $mainTargetQty !== null && $targetQty !== $mainTargetQty) {
+                    throw new \InvalidArgumentException("DITOLAK! Jumlah SPPM item turunan/linked ({$matName}: {$targetQty}) tidak sesuai dengan total induk ({$mainTargetQty}).");
+                }
+                if ($currentMode === 'mode-2' && $hasReceivedInput && $isLinkedActive && $mainReceivedQty !== null && $qtyReceived !== $mainReceivedQty) {
+                    throw new \InvalidArgumentException("DITOLAK! Jumlah masuk item turunan/linked ({$matName}: {$qtyReceived}) tidak sesuai dengan total induk ({$mainReceivedQty}).");
+                }
+
+                $sppmRanges = [];
+                $realRanges = [];
+
+                if ($mat && (int) $mat->pakai_seri === 1) {
+                    if ($currentMode === 'mode-1' && $hasTargetInput) {
+                        $rawSppmRanges = $item['sppm_serials'] ?? [];
+                        if (empty($rawSppmRanges) && (isset($item['sppm_serial_start']) || isset($item['sppm_serial_end']))) {
+                            $rawSppmRanges = [[
+                                'prefix' => $item['sppm_serial_prefix'] ?? null,
+                                'start'  => $item['sppm_serial_start'] ?? null,
+                                'end'    => $item['sppm_serial_end'] ?? null,
+                            ]];
+                        }
+                        $sppmRanges = $this->parseAndValidateSerialRanges($rawSppmRanges, $targetQty, $matName, 'Seri SPPM');
+                        $realRanges = $sppmRanges;
+                    } elseif ($currentMode === 'mode-2' && $hasReceivedInput) {
+                        $rawRealRanges = $item['real_serials'] ?? [];
+                        if (empty($rawRealRanges) && (isset($item['serial_start']) || isset($item['serial_end']))) {
+                            $rawRealRanges = [[
+                                'prefix' => $item['serial_prefix'] ?? null,
+                                'start'  => $item['serial_start'] ?? null,
+                                'end'    => $item['serial_end'] ?? null,
+                            ]];
+                        }
+                        $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap Baru');
+                    }
+
+                    foreach ($realRanges as $rng) {
+                        $overlapQuery = InStock::where('material_id', $matId)
+                            ->where('serial_prefix', $rng['prefix'])
+                            ->whereNotNull('serial_start')
+                            ->whereNotNull('serial_end')
+                            ->where('serial_start', '<=', $rng['end'])
+                            ->where('serial_end', '>=', $rng['start']);
+
+                        if ($currentMode === 'mode-1') {
+                            $overlapQuery->whereHas('log', function ($q) use ($sppm) {
+                                $q->where('in_sppm_id', '!=', $sppm->id);
+                            });
+                        }
+
+                        if ($overlapQuery->exists()) {
+                            $pLabel = $rng['prefix'] ?: '-';
+                            throw new \InvalidArgumentException("GAGAL UPDATE! Rentang Seri ({$rng['start']} s/d {$rng['end']}) pada {$matName} (Prefix: {$pLabel}) duplikat dengan dokumen lain.");
+                        }
                     }
                 }
+
+                $validatedItems[$key] = [
+                    'material_id'      => $matId,
+                    'has_target_input' => $hasTargetInput,
+                    'target_qty'       => $targetQty,
+                    'qty_received'     => $qtyReceived,
+                    'qty_huruf'        => $item['qty_huruf'] ?? null,
+                    'harga_satuan'     => $item['harga_satuan'] ?? 0,
+                    'harga_total'      => $item['harga_total'] ?? 0,
+                    'sppm_ranges'      => $sppmRanges,
+                    'real_ranges'      => $realRanges,
+                ];
             }
+        } catch (\InvalidArgumentException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
         }
 
         // ==========================================
         // EKSEKUSI PENYIMPANAN MODE-2 (BATCH / PARSIAL)
         // ==========================================
         if ($currentMode === 'mode-2') {
-            DB::transaction(function () use ($request, $sppm) {
+            DB::transaction(function () use ($request, $sppm, $validatedItems) {
                 $nextBatch = $sppm->logs()->max('batch_number') + 1;
 
                 $log = InLog::create([
@@ -371,35 +569,43 @@ class InboundController extends Controller
                 $isAllCompleted = true;
                 $receivedItemsLog = [];
 
-                foreach ($request->items as $key => $item) {
-                    $matId = $item['material_id'] ?? $key;
-                    $qtyReceived = isset($item['qty_received']) ? (int) $item['qty_received'] : 0;
+                foreach ($validatedItems as $vItem) {
+                    $matId = $vItem['material_id'];
+                    $qtyReceived = $vItem['qty_received'];
 
                     if ($qtyReceived > 0) {
                         $matName = Material::find($matId)->name ?? 'Barang';
                         $receivedItemsLog["Masuk: {$matName}"] = $qtyReceived;
 
-                        $realPrefix = $item['serial_prefix'] ?? null;
-                        $realStart  = isset($item['serial_start']) ? (int) str_replace('.', '', $item['serial_start']) : null;
-                        $realEnd    = isset($item['serial_end']) ? (int) str_replace('.', '', $item['serial_end']) : null;
-
-                        InStock::create([
-                            'in_log_id'    => $log->id,
-                            'material_id'  => $matId,
-                            'qty_received' => $qtyReceived,
-                            'serial_prefix'=> $realPrefix,
-                            'serial_start' => $realStart,
-                            'serial_end'   => $realEnd,
-                        ]);
+                        if (!empty($vItem['real_ranges'])) {
+                            foreach ($vItem['real_ranges'] as $rng) {
+                                InStock::create([
+                                    'in_log_id'     => $log->id,
+                                    'material_id'   => $matId,
+                                    'qty_received'  => $rng['qty'],
+                                    'serial_prefix' => $rng['prefix'],
+                                    'serial_start'  => $rng['start'],
+                                    'serial_end'    => $rng['end'],
+                                ]);
+                            }
+                        } else {
+                            InStock::create([
+                                'in_log_id'     => $log->id,
+                                'material_id'   => $matId,
+                                'qty_received'  => $qtyReceived,
+                                'serial_prefix' => null,
+                                'serial_start'  => null,
+                                'serial_end'    => null,
+                            ]);
+                        }
                     }
 
                     $detail = $sppm->details->where('material_id', $matId)->first();
                     $target = $detail ? $detail->target_qty : 0;
-                    
+
                     $pastReceived = 0;
                     foreach ($sppm->logs as $oldLog) {
-                        $st = $oldLog->stocks->where('material_id', $matId)->first();
-                        $pastReceived += $st ? $st->qty_received : 0;
+                        $pastReceived += $oldLog->stocks->where('material_id', $matId)->sum('qty_received');
                     }
 
                     if (($pastReceived + $qtyReceived) < $target) {
@@ -415,10 +621,10 @@ class InboundController extends Controller
                 StockBuku::where('in_sppm_id', $sppm->id)->delete();
 
                 $newValuesLog = array_merge([
-                    'Nomor SPPM' => $sppm->sppm_no,
-                    'Aktivitas'  => "Penerimaan Fisik Gelombang ke-{$nextBatch}",
-                    'Tgl Terima' => $request->batch_date,
-                    'Status Baru'=> $sppm->status
+                    'Nomor SPPM'  => $sppm->sppm_no,
+                    'Aktivitas'   => "Penerimaan Fisik Gelombang ke-{$nextBatch}",
+                    'Tgl Terima'  => $request->batch_date,
+                    'Status Baru' => $sppm->status
                 ], $receivedItemsLog);
 
                 if (method_exists($this, 'recordLog')) {
@@ -466,16 +672,16 @@ class InboundController extends Controller
             $oldChanges['Lampiran'] = $sppm->file_lampiran ? 'Ada Lampiran' : 'Kosong';
             $newChanges['Lampiran'] = $lampiranPath ? 'Lampiran Baru Diunggah' : 'Kosong';
         }
-        
-        foreach ($request->items as $key => $item) {
-            if (isset($item['target_qty'])) {
-                $matId  = $item['material_id'] ?? $key;
-                $newQty = (int) $item['target_qty'];
+
+        foreach ($validatedItems as $vItem) {
+            if ($vItem['has_target_input']) {
+                $matId = $vItem['material_id'];
+                $newQty = $vItem['target_qty'];
                 $oldDetail = $oldDetails->get($matId);
-                
+
                 $matName = $oldDetail ? $oldDetail->material->name : (Material::find($matId)->name ?? "Barang ID {$matId}");
-                $oldQty  = $oldDetail ? (int) $oldDetail->target_qty : 0;
-                
+                $oldQty = $oldDetail ? (int) $oldDetail->target_qty : 0;
+
                 if ($oldQty !== $newQty) {
                     $oldChanges["Jml " . strtoupper($matName)] = $oldQty;
                     $newChanges["Jml " . strtoupper($matName)] = $newQty;
@@ -487,66 +693,67 @@ class InboundController extends Controller
             $newChanges['Keterangan'] = 'Update dilakukan namun tidak terdeteksi perubahan kuantitas/nomor SPPM.';
         }
 
-        DB::transaction(function () use ($request, $sppm, $oldChanges, $newChanges, $lampiranPath) {
-            
-            // 1. Update Header SPPM
+        DB::transaction(function () use ($request, $sppm, $oldChanges, $newChanges, $lampiranPath, $validatedItems) {
             $sppm->update([
                 'sppm_no'              => $request->sppm_no,
                 'sppm_date'            => $request->sppm_date,
                 'warehouse_id'         => $request->warehouse_id,
                 'material_category_id' => $request->material_category_id,
                 'notes'                => $request->notes_manifes,
-                'file_lampiran'        => $lampiranPath, 
+                'file_lampiran'        => $lampiranPath,
                 'updated_by'           => auth()->id()
             ]);
 
             $firstLog = $sppm->logs()->where('batch_number', 1)->first();
             $submittedMaterialIds = [];
 
-            // 2. Update / Sinkronisasi Detail & InStock
-            foreach ($request->items as $key => $item) {
-                $matId = $item['material_id'] ?? $key;
+            foreach ($validatedItems as $vItem) {
+                $matId = $vItem['material_id'];
                 $submittedMaterialIds[] = $matId;
+                $firstSppm = $vItem['sppm_ranges'][0] ?? null;
 
-                if (isset($item['target_qty'])) {
-                    $targetQty = (int) $item['target_qty'];
+                InDetail::updateOrCreate(
+                    ['in_sppm_id' => $sppm->id, 'material_id' => $matId],
+                    [
+                        'target_qty'         => $vItem['target_qty'],
+                        'qty_huruf'          => $vItem['qty_huruf'],
+                        'harga_satuan'       => $vItem['harga_satuan'],
+                        'harga_total'        => $vItem['harga_total'],
+                        'sppm_serial_prefix' => $firstSppm['prefix'] ?? null,
+                        'sppm_serial_start'  => $firstSppm['start'] ?? null,
+                        'sppm_serial_end'    => $firstSppm['end'] ?? null,
+                    ]
+                );
 
-                    $sppmPrefix = $item['sppm_serial_prefix'] ?? $item['serial_prefix'] ?? null;
-                    $sppmStart  = isset($item['sppm_serial_start']) ? (int) str_replace('.', '', $item['sppm_serial_start']) : (isset($item['serial_start']) ? (int) str_replace('.', '', $item['serial_start']) : null);
-                    $sppmEnd    = isset($item['sppm_serial_end']) ? (int) str_replace('.', '', $item['sppm_serial_end']) : (isset($item['serial_end']) ? (int) str_replace('.', '', $item['serial_end']) : null);
+                if ($firstLog) {
+                    InStock::where('in_log_id', $firstLog->id)->where('material_id', $matId)->delete();
 
-                    InDetail::updateOrCreate(
-                        ['in_sppm_id' => $sppm->id, 'material_id' => $matId],
-                        [
-                            'target_qty'        => $targetQty,
-                            'qty_huruf'         => $item['qty_huruf'] ?? null,
-                            'harga_satuan'      => $item['harga_satuan'] ?? 0,
-                            'harga_total'       => $item['harga_total'] ?? 0,
-                            'sppm_serial_prefix'=> $sppmPrefix,
-                            'sppm_serial_start' => $sppmStart,
-                            'sppm_serial_end'   => $sppmEnd,
-                        ]
-                    );
-
-                    if ($firstLog) {
-                        if ($targetQty > 0) {
-                            InStock::updateOrCreate(
-                                ['in_log_id' => $firstLog->id, 'material_id' => $matId],
-                                [
-                                    'qty_received' => $targetQty,
-                                    'serial_prefix'=> $sppmPrefix,
-                                    'serial_start' => $sppmStart,
-                                    'serial_end'   => $sppmEnd
-                                ]
-                            );
+                    if ($vItem['target_qty'] > 0) {
+                        if (!empty($vItem['real_ranges'])) {
+                            foreach ($vItem['real_ranges'] as $rng) {
+                                InStock::create([
+                                    'in_log_id'     => $firstLog->id,
+                                    'material_id'   => $matId,
+                                    'qty_received'  => $rng['qty'],
+                                    'serial_prefix' => $rng['prefix'],
+                                    'serial_start'  => $rng['start'],
+                                    'serial_end'    => $rng['end'],
+                                ]);
+                            }
                         } else {
-                            InStock::where('in_log_id', $firstLog->id)->where('material_id', $matId)->delete();
+                            InStock::create([
+                                'in_log_id'     => $firstLog->id,
+                                'material_id'   => $matId,
+                                'qty_received'  => $vItem['target_qty'],
+                                'serial_prefix' => null,
+                                'serial_start'  => null,
+                                'serial_end'    => null,
+                            ]);
                         }
                     }
                 }
             }
 
-            // Hapus detail & stok lama jika ada baris yang dihapus atau kategori berubah saat revisi
             InDetail::where('in_sppm_id', $sppm->id)
                 ->whereNotIn('material_id', $submittedMaterialIds)
                 ->delete();
@@ -557,7 +764,6 @@ class InboundController extends Controller
                     ->delete();
             }
 
-            // Bersihkan cache Buku Alokasi untuk SPPM ini agar otomatis ter-sync ulang
             StockBuku::where('in_sppm_id', $sppm->id)->delete();
 
             if (method_exists($this, 'recordLog')) {
@@ -571,8 +777,7 @@ class InboundController extends Controller
     public function destroy($id)
     {
         $sppm = InSppm::with('logs')->findOrFail($id);
-        
-        // Simpan data untuk kebutuhan log
+
         $deletedSppmNo = $sppm->sppm_no;
         $deletedSppmDate = $sppm->sppm_date;
 
@@ -584,13 +789,11 @@ class InboundController extends Controller
             }
             $sppm->logs()->delete();
             $sppm->details()->delete();
-            
-            // Hapus File Fisik jika ada saat menghapus data
+
             if ($sppm->file_lampiran && Storage::disk('public')->exists($sppm->file_lampiran)) {
                 Storage::disk('public')->delete($sppm->file_lampiran);
             }
 
-            // --- CATAT LOG SISTEM SEBELUM MODEL DIHAPUS ---
             $this->recordLog('DELETED', 'DOKUMEN SPPM', $sppm->id, [
                 'Nomor SPPM Dihapus' => $deletedSppmNo,
                 'Tanggal SPPM'       => $deletedSppmDate
@@ -602,9 +805,6 @@ class InboundController extends Controller
         return redirect()->route('inbound.index')->with('success', 'Dokumen Barang Masuk terkait berhasil dihapus.');
     }
 
-    /**
-     * FUNGSI UNTUK HAPUS MASSAL (MASS DESTROY)
-     */
     public function massDestroy(Request $request)
     {
         $request->validate([
@@ -612,18 +812,15 @@ class InboundController extends Controller
             'ids.*' => 'exists:in_sppms,id'
         ]);
 
-        // Ambil semua data SPPM yang dipilih beserta relasinya
         $sppms = InSppm::with('logs')->whereIn('id', $request->ids)->get();
 
         try {
             DB::beginTransaction();
 
             foreach ($sppms as $sppm) {
-                // Simpan data untuk kebutuhan log
                 $deletedSppmNo = $sppm->sppm_no;
                 $deletedSppmDate = $sppm->sppm_date;
 
-                // Hapus data berelasi
                 StockBuku::where('in_sppm_id', $sppm->id)->delete();
 
                 foreach ($sppm->logs as $log) {
@@ -631,26 +828,23 @@ class InboundController extends Controller
                 }
                 $sppm->logs()->delete();
                 $sppm->details()->delete();
-                
-                // Hapus File Fisik
+
                 if ($sppm->file_lampiran && Storage::disk('public')->exists($sppm->file_lampiran)) {
                     Storage::disk('public')->delete($sppm->file_lampiran);
                 }
 
-                // Catat Log Sistem
                 $this->recordLog('DELETED', 'DOKUMEN SPPM', $sppm->id, [
                     'Nomor SPPM Dihapus' => $deletedSppmNo,
                     'Tanggal SPPM'       => $deletedSppmDate,
                     'Keterangan'         => 'Dihapus melalui aksi Hapus Massal'
                 ], null);
 
-                // Hapus record utama
                 $sppm->delete();
             }
 
             DB::commit();
             return redirect()->back()->with('success', count($request->ids) . ' Dokumen Barang Masuk beserta riwayatnya berhasil dihapus secara permanen.');
-            
+
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()->with('error', 'Gagal menghapus dokumen secara massal. Pesan Error: ' . $e->getMessage());
@@ -684,7 +878,6 @@ class InboundController extends Controller
             'keterangan' => $request->keterangan,
         ]);
 
-        // --- CATAT LOG SISTEM ---
         $this->recordLog('CREATED', 'GUDANG', $warehouse->id, null, [
             'Nama Gudang' => $warehouse->name,
             'Kode Gudang' => $warehouse->code,
@@ -698,11 +891,10 @@ class InboundController extends Controller
         ]);
     }
 
-    // --- FUNGSI DOWNLOAD TEMPLATE EXCEL INBOUND - NATIVE XLSX ---
     public function downloadTemplate(Request $request)
     {
         $request->validate(['category_id' => 'required|exists:material_categories,id']);
-        
+
         $categoryId = $request->input('category_id');
         $category = \App\Models\MaterialCategory::findOrFail($categoryId);
 
@@ -720,7 +912,7 @@ class InboundController extends Controller
 
         $flatMaterials = collect();
         $hasChildren = false;
-        
+
         foreach ($topLevelMaterials as $parent) {
             if ($parent->children->count() > 0) {
                 $hasChildren = true;
@@ -732,34 +924,28 @@ class InboundController extends Controller
             }
         }
 
-        // Inisiasi PhpSpreadsheet
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
-        
-        // Styling Default
+
         $spreadsheet->getDefaultStyle()->getFont()->setName('Arial')->setSize(10);
         $spreadsheet->getDefaultStyle()->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
         $spreadsheet->getDefaultStyle()->getAlignment()->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
 
-        // Helper untuk mengubah index angka menjadi huruf kolom (1=A, 2=B, dst)
         $colString = function($c) {
             return \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c);
         };
 
         $headerRows = $hasChildren ? 3 : 2;
 
-        // =================================================================
-        // BARIS 1: HEADER UTAMA
-        // =================================================================
         $headersAwal = [
-            'NO', 
-            "TGL PENERIMAAN\n(YYYY-MM-DD)", 
-            "TGL SPPM\n(YYYY-MM-DD)", 
-            'NO. SPPM KORLANTAS', 
-            'NOMOR SERI', 
+            'NO',
+            "TGL PENERIMAAN\n(YYYY-MM-DD)",
+            "TGL SPPM\n(YYYY-MM-DD)",
+            'NO. SPPM KORLANTAS',
+            'NOMOR SERI',
             'NO. BAPPM'
         ];
-        
+
         $col = 1;
         foreach ($headersAwal as $head) {
             $sheet->setCellValue($colString($col) . '1', $head);
@@ -771,10 +957,9 @@ class InboundController extends Controller
             $col++;
         }
 
-        // Blok Rincian Barang
         $startColBarang = $col;
         $endColBarang = $col + $flatMaterials->count() - 1;
-        
+
         $sheet->setCellValue($colString($startColBarang) . '1', 'RINCIAN BARANG KATEGORI: ' . strtoupper($category->name) . ' (QTY)');
         $sheet->mergeCells($colString($startColBarang) . '1:' . $colString($endColBarang) . '1');
         $sheet->getStyle($colString($startColBarang) . '1')->getFont()->setBold(true);
@@ -782,7 +967,6 @@ class InboundController extends Controller
               ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
               ->getStartColor()->setARGB('FFD1E7DD');
 
-        // Kolom Harga Satuan di Ujung Kanan
         $colHarga = $endColBarang + 1;
         $sheet->setCellValue($colString($colHarga) . '1', "HARGA SATUAN\n(Rp)");
         $sheet->mergeCells($colString($colHarga) . '1:' . $colString($colHarga) . $headerRows);
@@ -791,21 +975,18 @@ class InboundController extends Controller
               ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
               ->getStartColor()->setARGB('FFF8F9FA');
 
-        // =================================================================
-        // BARIS 2 (DAN BARIS 3 JIKA ADA ANAK): SUB-HEADER BARANG
-        // =================================================================
         $subCol = $startColBarang;
-        
+
         foreach ($topLevelMaterials as $mat) {
             $anakCount = $mat->children->count();
-            
+
             if ($anakCount > 0) {
                 $sheet->setCellValue($colString($subCol) . '2', strtoupper($mat->name));
                 $sheet->mergeCells($colString($subCol) . '2:' . $colString($subCol + $anakCount - 1) . '2');
                 $sheet->getStyle($colString($subCol) . '2')->getFont()->setBold(true);
                 $sheet->getStyle($colString($subCol) . '2:' . $colString($subCol + $anakCount - 1) . '2')
                       ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
-                      ->getStartColor()->setARGB('FFBADCE3'); 
+                      ->getStartColor()->setARGB('FFBADCE3');
 
                 $childCol = $subCol;
                 foreach ($mat->children as $child) {
@@ -817,25 +998,21 @@ class InboundController extends Controller
                     $childCol++;
                 }
                 $subCol += $anakCount;
-
             } else {
                 $sheet->setCellValue($colString($subCol) . '2', strtoupper($mat->name));
-                
+
                 if ($hasChildren) {
                     $sheet->mergeCells($colString($subCol) . '2:' . $colString($subCol) . '3');
                 }
-                
+
                 $sheet->getStyle($colString($subCol) . '2')->getFont()->setBold(true);
                 $sheet->getStyle($colString($subCol) . '2:' . $colString($subCol) . ($hasChildren ? '3' : '2'))
                       ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
-                      ->getStartColor()->setARGB('FFD1E7DD'); 
+                      ->getStartColor()->setARGB('FFD1E7DD');
                 $subCol++;
             }
         }
 
-        // =================================================================
-        // BARIS DUMMY DATA
-        // =================================================================
         $rowDummy = $headerRows + 1;
 
         $sheet->setCellValue('A' . $rowDummy, '1');
@@ -847,29 +1024,23 @@ class InboundController extends Controller
 
         $colData = 7;
         foreach ($flatMaterials as $mat) {
-            $sheet->setCellValue($colString($colData) . $rowDummy, '500'); 
+            $sheet->setCellValue($colString($colData) . $rowDummy, '500');
             $colData++;
         }
-        
-        $sheet->setCellValue($colString($colData) . $rowDummy, '150000'); 
+
+        $sheet->setCellValue($colString($colData) . $rowDummy, '150000');
 
         $maxColAlpha = $colString($colHarga);
 
-        // =================================================================
-        // FORMATTING (AUTO SIZE & BORDERS)
-        // =================================================================
         $sheet->getStyle("A1:{$maxColAlpha}{$rowDummy}")->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-        
+
         foreach (range(1, $colHarga) as $columnID) {
             $sheet->getColumnDimension($colString($columnID))->setAutoSize(true);
         }
-        
+
         $sheet->getStyle("B1:C1")->getAlignment()->setWrapText(true);
         $sheet->getStyle("{$maxColAlpha}1")->getAlignment()->setWrapText(true);
 
-        // =================================================================
-        // OUTPUT FILE MURNI XLSX
-        // =================================================================
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
         $fileName = 'Template_Inbound_' . str_replace(' ', '_', strtoupper($category->name)) . '_' . date('Ymd') . '.xlsx';
 
@@ -890,7 +1061,7 @@ class InboundController extends Controller
 
         $categoryId = $request->input('category_id');
         $file = $request->file('excel_file');
-        
+
         try {
             Excel::import(new InboundImport($categoryId), $file);
             return redirect()->route('inbound.index')->with('success', "Data Inbound berhasil diimport. Sistem juga telah melakukan Auto-Reconciliation pada utang stok jika ada.");
@@ -899,10 +1070,6 @@ class InboundController extends Controller
         }
     }
 
-    /**
-     * SCRIPT AUTO-FIX (ONE-TIME RUN)
-     * Untuk menyuntikkan baris materiil ber-qty 0 ke dokumen SPPM Inbound lama.
-     */
     public function fixOldDataInbound()
     {
         if (!auth()->user()->can('Setting Menu')) {
@@ -949,14 +1116,14 @@ class InboundController extends Controller
     public function show($id)
     {
         $inbound = InSppm::with([
-            'category', 
-            'warehouse', 
-            'details.material', 
+            'category',
+            'warehouse',
+            'details.material',
             'logs' => function($q) {
                 $q->orderBy('batch_number', 'asc');
-            }, 
-            'logs.stocks', 
-            'creator', 
+            },
+            'logs.stocks',
+            'creator',
             'updater'
         ])->findOrFail($id);
 

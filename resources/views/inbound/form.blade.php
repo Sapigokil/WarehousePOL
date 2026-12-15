@@ -9,11 +9,11 @@
     .custom-input { background-color: #f8fafc; border: 1px solid #cbd5e1 !important; border-radius: 6px; padding: 8px 12px; font-size: 0.9rem; color: #334155; }
     .custom-input:focus { background-color: #ffffff; border-color: var(--primary-color) !important; box-shadow: none; }
     .custom-input:disabled { background-color: #e2e8f0; opacity: 0.7; }
-    .custom-input[readonly] { background-color: #f1f5f9; opacity: 0.8; cursor: not-allowed; border-style: dashed !important; }
+    .custom-input[readonly] { background-color: #f1f5f9; opacity: 0.85; cursor: not-allowed; border-style: dashed !important; }
     
     .table-form { width: 100%; border-collapse: collapse; }
     .table-form th { background-color: #f8fafc; color: #475569; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; padding: 10px 10px; border-bottom: 2px solid #e2e8f0; vertical-align: middle;}
-    .table-form td { padding: 6px 10px; vertical-align: top; border-bottom: 1px solid #f1f5f9; }
+    .table-form td { padding: 8px 10px; vertical-align: top; border-bottom: 1px solid #e2e8f0; }
 
     input[type=number]::-webkit-inner-spin-button, 
     input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -29,6 +29,46 @@
     .td-real-batch { border-left: 2px solid #e2e8f0; background-color: #fdfdfd; }
     .th-sisa { border-left: 2px solid #e2e8f0; background-color: #fef2f2; color: #dc2626 !important; }
     .td-sisa { border-left: 2px solid #e2e8f0; background-color: #fef2f2; font-weight: bold; color: #dc2626; text-align: center; vertical-align: middle !important; font-size: 1rem;}
+
+    /* Multi-Serial Box Styling */
+    .serial-box-wrapper {
+        background-color: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 6px 8px;
+        margin-top: 6px;
+    }
+    .serial-range-row {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 4px;
+    }
+    .serial-range-row:last-child {
+        margin-bottom: 0;
+    }
+    .sub-range-qty-badge {
+        font-size: 0.68rem;
+        font-weight: 700;
+        background-color: #e0f2fe;
+        color: #0369a1;
+        border: 1px solid #bae6fd;
+        border-radius: 4px;
+        padding: 2px 6px;
+        min-width: 48px;
+        text-align: center;
+        white-space: nowrap;
+    }
+    .serial-summary-text {
+        font-size: 0.71rem;
+        font-weight: 700;
+        margin-top: 5px;
+        padding-top: 4px;
+        border-top: 1px dashed #cbd5e1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
 </style>
 @endpush
 
@@ -40,6 +80,7 @@
     $settingInboundMode = \App\Models\Setting::where('key', 'inbound_mode')->value('value') ?? 'mode-1';
     $maxBatch = \App\Models\Setting::where('key', 'max_batch')->value('value') ?? 5;
     $activeInboundMode = isset($inbound) ? ($inboundMode ?? 'mode-1') : $settingInboundMode;
+    $firstBatchLog = isset($inbound) ? $inbound->logs->where('batch_number', 1)->first() : null;
 @endphp
 
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -72,6 +113,16 @@
     </div>
 @endif
 
+<div id="client-validation-alert" class="alert alert-danger shadow-sm border-0 py-2 d-none" role="alert">
+    <div class="d-flex align-items-start">
+        <i class="fa-solid fa-circle-xmark fs-4 me-3 mt-1"></i>
+        <div>
+            <strong class="d-block">Validasi Gagal! Data tidak dapat disimpan karena terdapat ketidaksesuaian:</strong>
+            <ul id="client-validation-list" class="mb-0 ps-3 mt-1 small fw-semibold"></ul>
+        </div>
+    </div>
+</div>
+
 <form action="{{ isset($inbound) ? route('inbound.update', $inbound->id) : route('inbound.store') }}" method="POST" id="formMainInbound" enctype="multipart/form-data">
     @csrf
     @if(isset($inbound)) @method('PUT') @endif
@@ -87,7 +138,6 @@
                     
                     <div class="d-flex align-items-center gap-2 bg-light px-3 py-1 rounded border">
                         <span class="small fw-bold text-secondary text-uppercase" style="font-size: 0.7rem;">Mode Parsial</span>
-                        
                         <input type="checkbox" 
                             class="form-check-input-custom" 
                             id="toggle-mode-checkbox" 
@@ -147,7 +197,6 @@
                         </div>
                     </div>
                 </div>
-
             </div>
         </div>
 
@@ -164,20 +213,20 @@
                         <thead>
                             <tr>
                                 <th width="3%" class="text-center">No</th>
-                                <th width="20%">Nama & Kode Materiil</th>
-                                <th width="7%" class="text-center">Sat</th>
+                                <th width="26%">Nama, Kode Materiil &amp; Rentang Seri</th>
+                                <th width="6%" class="text-center">Sat</th>
                                 <th width="8%" class="text-center">Banyaknya<br><small>(Angka)</small></th>
-                                <th width="12%">Banyaknya<br><small>(Huruf)</small></th>
-                                <th width="10%" class="text-end">Hrg Satuan<br><small>(Rp)</small></th>
-                                <th width="10%" class="text-end">Total<br><small>(Rp)</small></th>
+                                <th width="11%">Banyaknya<br><small>(Huruf)</small></th>
+                                <th width="9%" class="text-end">Hrg Satuan<br><small>(Rp)</small></th>
+                                <th width="9%" class="text-end">Total<br><small>(Rp)</small></th>
                                 
                                 @for($b=1; $b<=$maxBatches; $b++)
-                                    <th width="10%" class="text-center th-real-batch col-tahap-{{ $b }} d-none">
+                                    <th width="12%" class="text-center th-real-batch col-tahap-{{ $b }} d-none">
                                         Tahap {{ $b }}
                                     </th>
                                 @endfor
                                 
-                                <th width="8%" class="text-center th-sisa col-kekurangan d-none">Sisa<br><small>Kurang</small></th>
+                                <th width="7%" class="text-center th-sisa col-kekurangan d-none">Sisa<br><small>Kurang</small></th>
                                 <th width="3%" class="text-center"><i class="fa-solid fa-trash text-danger opacity-75"></i></th>
                             </tr>
                         </thead>
@@ -192,9 +241,29 @@
                                     $isParent = is_null($detail->material->parent_id);
                                     $hasChildren = $detail->material->children()->count() > 0;
                                     $isJmlx = ($detail->material->jmlxinduk ?? 0) == 1;
+
+                                    // Ambil daftar rentang seri dari InStock batch 1 (Pola Outbound Murni), fallback ke InDetail
+                                    $batch1Stocks = $firstBatchLog
+                                        ? $firstBatchLog->stocks->where('material_id', $detail->material_id)->whereNotNull('serial_start')->values()
+                                        : collect();
+
+                                    if ($batch1Stocks->count() > 0) {
+                                        $existingRanges = $batch1Stocks->map(fn($st) => [
+                                            'prefix' => $st->serial_prefix,
+                                            'start'  => $st->serial_start,
+                                            'end'    => $st->serial_end,
+                                        ])->toArray();
+                                    } else {
+                                        $existingRanges = [[
+                                            'prefix' => $detail->sppm_serial_prefix,
+                                            'start'  => $detail->sppm_serial_start,
+                                            'end'    => $detail->sppm_serial_end,
+                                        ]];
+                                    }
                                 @endphp
-                                <tr>
+                                <tr class="inbound-item-row" data-index="{{ $index }}" data-name="{{ $detail->material->name }}" data-pakaiseri="{{ $detail->material->pakai_seri ?? 0 }}" data-ismain="{{ $detail->material->ismain ?? 0 }}">
                                     <input type="hidden" name="items[{{ $index }}][material_id]" value="{{ $detail->material_id }}">
+                                    <input type="hidden" name="items[{{ $index }}][is_linked]" id="is_linked_{{ $index }}" value="{{ $isJmlx ? 1 : 0 }}">
                                     
                                     <td class="text-center fw-bold text-muted row-number-span" style="font-size: 0.85rem;">{{ $isParent ? $noUrut++ : '' }}</td>
                                     
@@ -203,24 +272,43 @@
                                         <span class="text-dark d-inline-block {{ $isParent ? 'fw-bold' : 'fw-semibold' }}" style="font-size: {{ $isParent ? '0.9rem' : '0.8rem' }};">{{ $detail->material->name }}</span>
                                         
                                         @if(!is_null($detail->material->code) && $detail->material->code !== '' && $detail->material->code !== '-')
-                                            <div class="text-muted fw-bold mt-0.5" style="font-size: 0.75rem;">KODE : {{ $detail->material->code }}</div>
+                                            <div class="text-muted fw-bold mt-0.5" style="font-size: 0.72rem;">KODE : {{ $detail->material->code }}</div>
                                         @endif
 
-                                        @if($detail->material->pakai_seri == 1)
-                                            <div class="mt-1">
-                                                <small class="text-muted" style="font-size:0.65rem;">
-                                                    <i class="fa-solid fa-tags"></i> Seri SPPM:
-                                                    @if($isFirstSerial)
-                                                        <button type="button" class="btn btn-dark py-0 px-1 btn-copy-serial ms-1" style="font-size: 0.55rem; line-height: 1.2;"><i class="fa-solid fa-copy"></i> Copy Semua</button>
-                                                        @php $isFirstSerial = false; @endphp
-                                                    @endif
-                                                </small>
-                                                <div class="d-flex gap-1 mt-1">
-                                                    <input type="text" name="items[{{ $index }}][sppm_serial_prefix]" class="form-control form-control-sm text-center sppm-serial-prefix-input fw-bold" data-index="{{ $index }}" style="font-size:0.7rem; padding:2px; max-width:40px;" value="{{ $detail->sppm_serial_prefix }}" placeholder="Code">
-                                                    
-                                                    <input type="text" name="items[{{ $index }}][sppm_serial_start]" class="form-control form-control-sm sppm-serial-start-input format-seri" data-index="{{ $index }}" style="font-size:0.7rem; padding:2px;" value="{{ $detail->sppm_serial_start ? str_pad($detail->sppm_serial_start, 9, '0', STR_PAD_LEFT) : '' }}" placeholder="Awal">
-                                                    
-                                                    <input type="text" name="items[{{ $index }}][sppm_serial_end]" class="form-control form-control-sm sppm-serial-end-input format-seri" data-index="{{ $index }}" style="font-size:0.7rem; padding:2px;" value="{{ $detail->sppm_serial_end ? str_pad($detail->sppm_serial_end, 9, '0', STR_PAD_LEFT) : '' }}" placeholder="Akhir">
+                                        @if(!($isParent && $hasChildren) && ($detail->material->pakai_seri == 1))
+                                            <div class="serial-box-wrapper" data-serial-group="sppm" data-index="{{ $index }}">
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                    <small class="text-muted fw-bold" style="font-size:0.66rem;">
+                                                        <i class="fa-solid fa-tags me-1"></i>Seri SPPM:
+                                                        @if($isFirstSerial)
+                                                            <button type="button" class="btn btn-dark py-0 px-1 btn-copy-serial ms-1" style="font-size: 0.58rem; line-height: 1.3;">
+                                                                <i class="fa-solid fa-copy"></i> Copy Semua
+                                                            </button>
+                                                            @php $isFirstSerial = false; @endphp
+                                                        @endif
+                                                    </small>
+                                                    <button type="button" class="btn btn-outline-primary py-0 px-1 btn-add-serial-range" data-group="sppm" data-index="{{ $index }}" style="font-size: 0.62rem; line-height: 1.3;">
+                                                        <i class="fa-solid fa-plus"></i> Rentang
+                                                    </button>
+                                                </div>
+
+                                                <div class="serial-ranges-list" id="sppm-ranges-list-{{ $index }}">
+                                                    @foreach($existingRanges as $rIdx => $rng)
+                                                        <div class="serial-range-row" data-ridx="{{ $rIdx }}">
+                                                            <input type="text" name="items[{{ $index }}][sppm_serials][{{ $rIdx }}][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:0.7rem; padding:2px; max-width:42px;" value="{{ $rng['prefix'] ?? '' }}" placeholder="Kd">
+                                                            <input type="text" name="items[{{ $index }}][sppm_serials][{{ $rIdx }}][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:0.7rem; padding:2px 4px;" value="{{ !empty($rng['start']) ? str_pad($rng['start'], 9, '0', STR_PAD_LEFT) : '' }}" placeholder="Awal">
+                                                            <input type="text" name="items[{{ $index }}][sppm_serials][{{ $rIdx }}][end]" class="form-control form-control-sm serial-end-input format-seri" style="font-size:0.7rem; padding:2px 4px;" value="{{ !empty($rng['end']) ? str_pad($rng['end'], 9, '0', STR_PAD_LEFT) : '' }}" placeholder="Akhir">
+                                                            <span class="sub-range-qty-badge" title="Jumlah seri pada rentang ini">0</span>
+                                                            @if($rIdx > 0)
+                                                                <button type="button" class="btn btn-link text-danger p-0 btn-remove-serial-range" title="Hapus Rentang"><i class="fa-solid fa-xmark" style="font-size:0.75rem;"></i></button>
+                                                            @endif
+                                                        </div>
+                                                    @endforeach
+                                                </div>
+
+                                                <div class="serial-summary-text" id="sppm-serial-summary-{{ $index }}">
+                                                    <span class="text-muted">Total Seri: 0 / 0</span>
+                                                    <span class="badge bg-secondary" style="font-size: 0.62rem;">Menunggu</span>
                                                 </div>
                                             </div>
                                         @endif
@@ -237,9 +325,9 @@
                                     @else
                                         <td>
                                             <div class="d-flex justify-content-center align-items-center">
-                                                <input type="number" name="items[{{ $index }}][target_qty]" id="target_{{ $index }}" class="form-control form-control-sm text-center fw-bold text-primary data-qty-input" style="max-width: 80px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $detail->target_qty }}" min="0" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
+                                                <input type="number" name="items[{{ $index }}][target_qty]" id="target_{{ $index }}" class="form-control form-control-sm text-center fw-bold text-primary data-qty-input" style="max-width: 82px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $detail->target_qty }}" min="0" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
                                                 @if($isJmlx)
-                                                    <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-target="target_{{ $index }}">
+                                                    <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-index="{{ $index }}" data-target="target_{{ $index }}">
                                                         <i class="fa-solid fa-link-slash"></i>
                                                     </button>
                                                 @endif
@@ -273,13 +361,19 @@
                                                 @if($b < $currentBatch)
                                                     @php
                                                         $oldLog = $inbound->logs->where('batch_number', $b)->first();
-                                                        $oldStock = $oldLog ? $oldLog->stocks->where('material_id', $detail->material_id)->first() : null;
-                                                        $qty = $oldStock ? $oldStock->qty_received : 0;
+                                                        $oldStocks = $oldLog ? $oldLog->stocks->where('material_id', $detail->material_id) : collect();
+                                                        $qty = $oldStocks->sum('qty_received');
                                                         $totalReal += $qty;
                                                     @endphp
-                                                    <div class="text-center fw-bold text-dark">{{ $qty }}</div>
-                                                    @if($detail->material->pakai_seri == 1 && $oldStock && $oldStock->serial_start)
-                                                        <div class="text-center text-muted mt-1" style="font-size:0.6rem;">{{ str_pad($oldStock->serial_start, 9, '0', STR_PAD_LEFT) }} - {{ str_pad($oldStock->serial_end, 9, '0', STR_PAD_LEFT) }}</div>
+                                                    <div class="text-center fw-bold text-dark">{{ number_format($qty, 0, ',', '.') }}</div>
+                                                    @if($detail->material->pakai_seri == 1 && $oldStocks->count() > 0)
+                                                        @foreach($oldStocks as $st)
+                                                            @if($st->serial_start)
+                                                                <div class="text-center text-muted mt-1" style="font-size:0.6rem;">
+                                                                    {{ $st->serial_prefix ? $st->serial_prefix.'.' : '' }}{{ str_pad($st->serial_start, 9, '0', STR_PAD_LEFT) }} - {{ str_pad($st->serial_end, 9, '0', STR_PAD_LEFT) }}
+                                                                </div>
+                                                            @endif
+                                                        @endforeach
                                                     @endif
                                                 @elseif($b == $currentBatch)
                                                     @php
@@ -287,19 +381,34 @@
                                                         $defaultInput = $sisaKurang > 0 ? $sisaKurang : 0;
                                                     @endphp
                                                     <div class="d-flex justify-content-center align-items-center">
-                                                        <input type="number" name="items[{{ $index }}][qty_received]" id="received_{{ $index }}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" style="max-width: 80px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $defaultInput }}" min="0" max="{{ $sisaKurang > 0 ? $sisaKurang : 999999 }}" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
+                                                        <input type="number" name="items[{{ $index }}][qty_received]" id="received_{{ $index }}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" style="max-width: 82px;" data-index="{{ $index }}" data-ismain="{{ $detail->material->ismain ?? 0 }}" data-jmlxinduk="{{ $detail->material->jmlxinduk ?? 0 }}" value="{{ $defaultInput }}" min="0" max="{{ $sisaKurang > 0 ? $sisaKurang : 999999 }}" {{ $isJmlx ? 'readonly tabindex="-1"' : '' }}>
                                                         @if($isJmlx)
-                                                            <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-target="received_{{ $index }}">
+                                                            <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-index="{{ $index }}" data-target="received_{{ $index }}">
                                                                 <i class="fa-solid fa-link-slash"></i>
                                                             </button>
                                                         @endif
                                                     </div>
                                                     
                                                     @if($detail->material->pakai_seri == 1)
-                                                        <div class="d-flex gap-1 mt-1">
-                                                            <input type="text" name="items[{{ $index }}][serial_prefix]" class="form-control form-control-sm text-center fw-bold" data-index="{{ $index }}" style="font-size:0.65rem; padding:2px; max-width:35px;" placeholder="Code">
-                                                            <input type="text" name="items[{{ $index }}][serial_start]" class="form-control form-control-sm real-serial-start-input format-seri" data-index="{{ $index }}" style="font-size:0.65rem; padding:2px;" placeholder="Awal">
-                                                            <input type="text" name="items[{{ $index }}][serial_end]" class="form-control form-control-sm real-serial-end-input format-seri" data-index="{{ $index }}" style="font-size:0.65rem; padding:2px;" placeholder="Akhir">
+                                                        <div class="serial-box-wrapper" data-serial-group="real" data-index="{{ $index }}">
+                                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                                <small class="text-muted fw-bold" style="font-size:0.62rem;">Seri Masuk:</small>
+                                                                <button type="button" class="btn btn-outline-warning text-dark py-0 px-1 btn-add-serial-range" data-group="real" data-index="{{ $index }}" style="font-size: 0.6rem; line-height: 1.2;">
+                                                                    <i class="fa-solid fa-plus"></i> Rentang
+                                                                </button>
+                                                            </div>
+                                                            <div class="serial-ranges-list" id="real-ranges-list-{{ $index }}">
+                                                                <div class="serial-range-row" data-ridx="0">
+                                                                    <input type="text" name="items[{{ $index }}][real_serials][0][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:0.65rem; padding:2px; max-width:36px;" placeholder="Kd">
+                                                                    <input type="text" name="items[{{ $index }}][real_serials][0][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:0.65rem; padding:2px 3px;" placeholder="Awal">
+                                                                    <input type="text" name="items[{{ $index }}][real_serials][0][end]" class="form-control form-control-sm serial-end-input format-seri" style="font-size:0.65rem; padding:2px 3px;" placeholder="Akhir">
+                                                                    <span class="sub-range-qty-badge">0</span>
+                                                                </div>
+                                                            </div>
+                                                            <div class="serial-summary-text" id="real-serial-summary-{{ $index }}">
+                                                                <span class="text-muted">Seri: 0 / 0</span>
+                                                                <span class="badge bg-secondary" style="font-size: 0.6rem;">Menunggu</span>
+                                                            </div>
                                                         </div>
                                                     @endif
                                                 @endif
@@ -380,7 +489,7 @@
 
                 <div class="bg-light p-3 border-top d-flex justify-content-end gap-2">
                     @if(!isset($inbound))
-                        <button type="submit" name="submit_action" value="save_new" class="btn btn-sm btn-outline-dark fw-bold px-3" style="border-radius: 6px;">SIMPAN & BARU</button>
+                        <button type="submit" name="submit_action" value="save_new" class="btn btn-sm btn-outline-dark fw-bold px-3" style="border-radius: 6px;">SIMPAN &amp; BARU</button>
                     @endif
                     <button type="submit" name="submit_action" value="save" class="btn btn-sm btn-theme fw-bold px-4" style="border-radius: 6px;">
                         {{ isset($inbound) ? 'SIMPAN PERUBAHAN' : 'SIMPAN' }}
@@ -435,6 +544,7 @@
 
 @push('scripts')
 <script>
+    const formMainInbound = document.getElementById('formMainInbound');
     const modeValueInput = document.getElementById('inbound_mode_value');
     const toggleModeCheckbox = document.getElementById('toggle-mode-checkbox');
     const categorySelector = document.getElementById('category-selector');
@@ -443,41 +553,17 @@
     
     const maxBatches = {{ $maxBatches }};
     const currentBatch = {{ $currentBatch }};
-    const rowDebounceTimers = {};
+    const fmtNum = new Intl.NumberFormat('id-ID');
 
     document.addEventListener("wheel", function(event){
         if(document.activeElement.type === "number"){ document.activeElement.blur(); }
     });
 
-    // PENGATUR FORMAT ANGKA 9 DIGIT DENGAN TITIK
     function applyVisualFormat(value) {
-        let numericVal = value.replace(/\D/g, ''); 
+        let numericVal = String(value).replace(/\D/g, '');
         if (!numericVal) return '';
         let paddedVal = numericVal.padStart(9, '0');
         return paddedVal.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-    }
-
-    function calculateAutoEndSerial(idx, isRealita) {
-        const startName = isRealita ? `items[${idx}][serial_start]` : `items[${idx}][sppm_serial_start]`;
-        const endName = isRealita ? `items[${idx}][serial_end]` : `items[${idx}][sppm_serial_end]`;
-        const qtyId = isRealita ? `received_${idx}` : `target_${idx}`;
-
-        const qtyInput = document.getElementById(qtyId);
-        const startInput = document.querySelector(`input[name="${startName}"]`);
-        const endInput = document.querySelector(`input[name="${endName}"]`);
-
-        if (qtyInput && startInput && endInput) {
-            const qty = parseInt(qtyInput.value) || 0;
-            const startValRaw = startInput.value.replace(/\D/g, '');
-
-            if (qty > 0 && startValRaw !== '') {
-                const startNum = parseInt(startValRaw, 10);
-                const endNum = startNum + qty - 1;
-                
-                startInput.value = applyVisualFormat(startNum.toString());
-                endInput.value = applyVisualFormat(endNum.toString());
-            }
-        }
     }
 
     function terbilang(n) {
@@ -530,6 +616,103 @@
         });
     }
 
+    /**
+     * Menghitung Qty per sub-baris rentang seri & mencocokkan totalnya dengan Qty Barang
+     */
+    function evaluateSerialGroup(index, group) {
+        const listEl = document.getElementById(`${group}-ranges-list-${index}`);
+        const summaryEl = document.getElementById(`${group}-serial-summary-${index}`);
+        const qtyInput = document.getElementById(group === 'sppm' ? `target_${index}` : `received_${index}`);
+
+        if (!listEl || !summaryEl || !qtyInput) return { valid: true, totalSerial: 0, expectedQty: 0 };
+
+        const expectedQty = parseInt(qtyInput.value) || 0;
+        let totalSerial = 0;
+        let hasInvalidRange = false;
+        let hasIncompleteRange = false;
+        let filledCount = 0;
+
+        listEl.querySelectorAll('.serial-range-row').forEach(row => {
+            const startInput = row.querySelector('.serial-start-input');
+            const endInput = row.querySelector('.serial-end-input');
+            const badge = row.querySelector('.sub-range-qty-badge');
+
+            const startRaw = startInput ? startInput.value.replace(/\D/g, '') : '';
+            const endRaw = endInput ? endInput.value.replace(/\D/g, '') : '';
+
+            if (startRaw === '' && endRaw === '') {
+                if (badge) {
+                    badge.textContent = '0';
+                    badge.className = 'sub-range-qty-badge';
+                }
+                return;
+            }
+
+            if (startRaw === '' || endRaw === '') {
+                hasIncompleteRange = true;
+                if (badge) {
+                    badge.textContent = '?';
+                    badge.className = 'sub-range-qty-badge bg-warning text-dark border-warning';
+                }
+                return;
+            }
+
+            const startNum = parseInt(startRaw, 10);
+            const endNum = parseInt(endRaw, 10);
+
+            if (endNum < startNum) {
+                hasInvalidRange = true;
+                if (badge) {
+                    badge.textContent = 'Err';
+                    badge.className = 'sub-range-qty-badge bg-danger text-white border-danger';
+                }
+            } else {
+                const subQty = (endNum - startNum) + 1;
+                totalSerial += subQty;
+                filledCount++;
+                if (badge) {
+                    badge.textContent = fmtNum.format(subQty);
+                    badge.className = 'sub-range-qty-badge';
+                }
+            }
+        });
+
+        const diff = totalSerial - expectedQty;
+        let statusHtml = '';
+        let textClass = 'text-muted';
+        let isValid = true;
+
+        if (hasInvalidRange) {
+            textClass = 'text-danger';
+            statusHtml = `<span class="badge bg-danger" style="font-size:0.62rem;">Akhir &lt; Awal</span>`;
+            isValid = false;
+        } else if (hasIncompleteRange) {
+            textClass = 'text-warning text-dark';
+            statusHtml = `<span class="badge bg-warning text-dark" style="font-size:0.62rem;">Rentang Belum Lengkap</span>`;
+            isValid = false;
+        } else if (expectedQty === 0 && filledCount === 0) {
+            textClass = 'text-muted';
+            statusHtml = `<span class="badge bg-secondary" style="font-size:0.62rem;">Kosong (0)</span>`;
+            isValid = true;
+        } else if (diff === 0 && expectedQty > 0) {
+            textClass = 'text-success';
+            statusHtml = `<span class="badge bg-success" style="font-size:0.62rem;"><i class="fa-solid fa-check me-1"></i>Cocok</span>`;
+            isValid = true;
+        } else {
+            textClass = 'text-danger';
+            const diffLabel = diff > 0 ? `Lebih +${fmtNum.format(diff)}` : `Selisih ${fmtNum.format(diff)}`;
+            statusHtml = `<span class="badge bg-danger" style="font-size:0.62rem;">${diffLabel}</span>`;
+            isValid = false;
+        }
+
+        summaryEl.innerHTML = `
+            <span class="${textClass}">Total Seri: ${fmtNum.format(totalSerial)} / ${fmtNum.format(expectedQty)}</span>
+            ${statusHtml}
+        `;
+
+        return { valid: isValid, totalSerial, expectedQty, diff };
+    }
+
     function calculateRowValues(index) {
         const targetInput = document.getElementById(`target_${index}`);
         const priceInput = document.getElementById(`price_${index}`);
@@ -566,6 +749,9 @@
                 sisaSpan.textContent = sisa;
                 sisaSpan.style.color = (sisa === 0) ? '#16a34a' : '#dc2626';
             }
+
+            evaluateSerialGroup(index, 'sppm');
+            evaluateSerialGroup(index, 'real');
         }
     }
 
@@ -615,17 +801,52 @@
 
     if(toggleModeCheckbox) { toggleModeCheckbox.addEventListener('change', syncModeColumns); }
 
-    // EVENT LISTENER UTAMA UNTUK INPUT DAN OTOMASI JUMLAH
+    function reindexSerialRows(index, group) {
+        const listEl = document.getElementById(`${group}-ranges-list-${index}`);
+        if (!listEl) return;
+        const fieldKey = group === 'sppm' ? 'sppm_serials' : 'real_serials';
+
+        listEl.querySelectorAll('.serial-range-row').forEach((row, rIdx) => {
+            row.dataset.ridx = rIdx;
+            const pInput = row.querySelector('.serial-prefix-input');
+            const sInput = row.querySelector('.serial-start-input');
+            const eInput = row.querySelector('.serial-end-input');
+
+            if (pInput) pInput.name = `items[${index}][${fieldKey}][${rIdx}][prefix]`;
+            if (sInput) sInput.name = `items[${index}][${fieldKey}][${rIdx}][start]`;
+            if (eInput) eInput.name = `items[${index}][${fieldKey}][${rIdx}][end]`;
+        });
+    }
+
+    function createSerialRangeRowHtml(index, group, rIdx, prefixVal = '', startVal = '', endVal = '') {
+        const fieldKey = group === 'sppm' ? 'sppm_serials' : 'real_serials';
+        const fontSize = group === 'sppm' ? '0.7rem' : '0.65rem';
+        const maxWidth = group === 'sppm' ? '42px' : '36px';
+        const removeBtn = rIdx > 0
+            ? `<button type="button" class="btn btn-link text-danger p-0 btn-remove-serial-range" title="Hapus Rentang"><i class="fa-solid fa-xmark" style="font-size:0.75rem;"></i></button>`
+            : '';
+
+        return `
+            <div class="serial-range-row" data-ridx="${rIdx}">
+                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][prefix]" class="form-control form-control-sm text-center serial-prefix-input fw-bold" style="font-size:${fontSize}; padding:2px; max-width:${maxWidth};" value="${prefixVal}" placeholder="Kd">
+                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][start]" class="form-control form-control-sm serial-start-input format-seri" style="font-size:${fontSize}; padding:2px 4px;" value="${startVal}" placeholder="Awal">
+                <input type="text" name="items[${index}][${fieldKey}][${rIdx}][end]" class="form-control form-control-sm serial-end-input format-seri" style="font-size:${fontSize}; padding:2px 4px;" value="${endVal}" placeholder="Akhir">
+                <span class="sub-range-qty-badge" title="Jumlah seri pada rentang ini">0</span>
+                ${removeBtn}
+            </div>
+        `;
+    }
+
+    // EVENT LISTENER INPUT REAL-TIME
     itemsContainer.addEventListener('input', function(e) {
         if (e.target.classList.contains('data-qty-input') || e.target.classList.contains('data-price-input') || e.target.classList.contains('data-real-input')) {
             const idx = e.target.dataset.index;
             const isTargetQty = e.target.classList.contains('data-qty-input');
             const isRealQty = e.target.classList.contains('data-real-input');
 
-            // Hitung langsung nilai baris yang sedang diinput agar Banyaknya (Huruf) langsung tampil
             calculateRowValues(idx);
 
-            // OTOMATISASI JMLXINDUK (Menyinkronkan seluruh baris anak dengan jumlah induk)
+            // Sinkronisasi item linked (jmlxinduk="1") saat induk (ismain="1") diubah
             if ((isTargetQty || isRealQty) && String(e.target.dataset.ismain) === "1") {
                 const newValue = e.target.value;
                 const selector = isTargetQty ? '.data-qty-input[data-jmlxinduk="1"]' : '.data-real-input[data-jmlxinduk="1"]';
@@ -634,33 +855,64 @@
                     childInput.value = newValue;
                     const childIdx = childInput.dataset.index;
                     calculateRowValues(childIdx);
-                    calculateAutoEndSerial(childIdx, isRealQty);
                 });
             }
 
             if (isRealQty) { e.target.dataset.edited = "true"; }
+        }
 
-            clearTimeout(rowDebounceTimers[idx]);
-            rowDebounceTimers[idx] = setTimeout(() => {
-                calculateRowValues(idx);
-                calculateAutoEndSerial(idx, false);
-                calculateAutoEndSerial(idx, true); 
-            }, 250);
+        if (e.target.classList.contains('serial-start-input') || e.target.classList.contains('serial-end-input') || e.target.classList.contains('serial-prefix-input')) {
+            const box = e.target.closest('.serial-box-wrapper');
+            if (box) {
+                evaluateSerialGroup(box.dataset.index, box.dataset.serialGroup);
+            }
         }
     });
 
     itemsContainer.addEventListener('focusout', function(e) {
         if (e.target.classList.contains('format-seri')) {
-            const idx = e.target.dataset.index;
-            const isRealita = e.target.classList.contains('real-serial-start-input') || e.target.classList.contains('real-serial-end-input');
-            
             if (e.target.value) { e.target.value = applyVisualFormat(e.target.value); }
-            calculateAutoEndSerial(idx, isRealita);
+            const box = e.target.closest('.serial-box-wrapper');
+            if (box) {
+                evaluateSerialGroup(box.dataset.index, box.dataset.serialGroup);
+            }
         }
     });
 
     itemsContainer.addEventListener('click', function(e) {
-        // Hapus Baris
+        // Tambah Sub-Baris Rentang Seri
+        const addSerialBtn = e.target.closest('.btn-add-serial-range');
+        if (addSerialBtn) {
+            e.preventDefault();
+            const idx = addSerialBtn.dataset.index;
+            const group = addSerialBtn.dataset.group;
+            const listEl = document.getElementById(`${group}-ranges-list-${idx}`);
+            if (listEl) {
+                const nextRIdx = listEl.querySelectorAll('.serial-range-row').length;
+                const firstPrefix = listEl.querySelector('.serial-prefix-input')?.value || '';
+                listEl.insertAdjacentHTML('beforeend', createSerialRangeRowHtml(idx, group, nextRIdx, firstPrefix, '', ''));
+                evaluateSerialGroup(idx, group);
+            }
+            return;
+        }
+
+        // Hapus Sub-Baris Rentang Seri
+        const removeSerialBtn = e.target.closest('.btn-remove-serial-range');
+        if (removeSerialBtn) {
+            e.preventDefault();
+            const box = removeSerialBtn.closest('.serial-box-wrapper');
+            const row = removeSerialBtn.closest('.serial-range-row');
+            if (box && row) {
+                const idx = box.dataset.index;
+                const group = box.dataset.serialGroup;
+                row.remove();
+                reindexSerialRows(idx, group);
+                evaluateSerialGroup(idx, group);
+            }
+            return;
+        }
+
+        // Hapus Baris Materiil
         if (e.target.classList.contains('btn-remove-row') || e.target.closest('.btn-remove-row')) {
             e.preventDefault();
             const row = e.target.closest('tr');
@@ -668,41 +920,51 @@
                 row.remove();
                 recalculateRowNumbers();
             }
+            return;
         }
 
-        // Copy Serial
+        // Copy Semua Rentang Seri dari baris SPPM pertama ke seluruh baris SPPM lainnya
         if (e.target.classList.contains('btn-copy-serial') || e.target.closest('.btn-copy-serial')) {
             e.preventDefault();
-            const firstPrefix = itemsContainer.querySelector('.sppm-serial-prefix-input');
-            const firstStartInput = itemsContainer.querySelector('.sppm-serial-start-input');
-            const firstEndInput = itemsContainer.querySelector('.sppm-serial-end-input');
+            const firstBox = itemsContainer.querySelector('.serial-box-wrapper[data-serial-group="sppm"]');
+            if (!firstBox) return;
 
-            if (firstStartInput && firstEndInput) {
-                const pVal = firstPrefix ? firstPrefix.value : '';
-                const sVal = firstStartInput.value;
-                const eVal = firstEndInput.value;
-                
-                const allPrefixes = itemsContainer.querySelectorAll('.sppm-serial-prefix-input');
-                const allStarts = itemsContainer.querySelectorAll('.sppm-serial-start-input');
-                const allEnds = itemsContainer.querySelectorAll('.sppm-serial-end-input');
+            const sourceRanges = [];
+            firstBox.querySelectorAll('.serial-range-row').forEach(r => {
+                sourceRanges.push({
+                    prefix: r.querySelector('.serial-prefix-input')?.value || '',
+                    start: r.querySelector('.serial-start-input')?.value || '',
+                    end: r.querySelector('.serial-end-input')?.value || '',
+                });
+            });
 
-                allPrefixes.forEach(input => { input.value = pVal; });
-                allStarts.forEach(input => { input.value = sVal; });
-                allEnds.forEach(input => { input.value = eVal; });
-            }
+            itemsContainer.querySelectorAll('.serial-box-wrapper[data-serial-group="sppm"]').forEach(targetBox => {
+                const targetIdx = targetBox.dataset.index;
+                const listEl = document.getElementById(`sppm-ranges-list-${targetIdx}`);
+                if (listEl) {
+                    listEl.innerHTML = sourceRanges.map((rng, rIdx) =>
+                        createSerialRangeRowHtml(targetIdx, 'sppm', rIdx, rng.prefix, rng.start, rng.end)
+                    ).join('');
+                    evaluateSerialGroup(targetIdx, 'sppm');
+                }
+            });
+            return;
         }
 
-        // UNLINK QTY (Pelepas Kuncian)
+        // UNLINK QTY (Pelepas Kuncian Induk)
         if (e.target.classList.contains('btn-unlink-qty') || e.target.closest('.btn-unlink-qty')) {
             e.preventDefault();
-            const btn = e.target.classList.contains('btn-unlink-qty') ? e.target : e.target.closest('.btn-unlink-qty');
+            const btn = e.target.closest('.btn-unlink-qty');
             const targetId = btn.dataset.target;
+            const rowIdx = btn.dataset.index;
             const inputEl = document.getElementById(targetId);
+            const linkedFlagEl = document.getElementById(`is_linked_${rowIdx}`);
             
             if (inputEl) {
                 inputEl.removeAttribute('readonly');
                 inputEl.removeAttribute('tabindex');
                 inputEl.dataset.jmlxinduk = "0";
+                if (linkedFlagEl) linkedFlagEl.value = "0";
                 inputEl.classList.add('border-success', 'text-success');
                 inputEl.classList.remove('text-primary');
                 btn.remove();
@@ -711,6 +973,77 @@
             }
         }
     });
+
+    // VALIDASI KETAT SEBELUM SUBMIT FORM (TOLAK JIKA SELISIH)
+    if (formMainInbound) {
+        formMainInbound.addEventListener('submit', function(e) {
+            const errors = [];
+            const currentMode = modeValueInput ? modeValueInput.value : 'mode-1';
+
+            let mainTargetQty = null;
+            let mainRealQty = null;
+            itemsContainer.querySelectorAll('.inbound-item-row').forEach(row => {
+                const idx = row.dataset.index;
+                if (String(row.dataset.ismain) === "1") {
+                    const tEl = document.getElementById(`target_${idx}`);
+                    const rEl = document.getElementById(`received_${idx}`);
+                    if (tEl) mainTargetQty = parseInt(tEl.value) || 0;
+                    if (rEl) mainRealQty = parseInt(rEl.value) || 0;
+                }
+            });
+
+            itemsContainer.querySelectorAll('.inbound-item-row').forEach(row => {
+                const idx = row.dataset.index;
+                const matName = row.dataset.name || `Baris #${idx}`;
+                const pakaiSeri = String(row.dataset.pakaiseri) === "1";
+                const tEl = document.getElementById(`target_${idx}`);
+                const rEl = document.getElementById(`received_${idx}`);
+
+                if (!tEl) return;
+
+                const targetQty = parseInt(tEl.value) || 0;
+                const realQty = rEl ? (parseInt(rEl.value) || 0) : targetQty;
+
+                if (String(tEl.dataset.jmlxinduk) === "1" && mainTargetQty !== null) {
+                    if (targetQty !== mainTargetQty) {
+                        errors.push(`${matName}: Jumlah SPPM (${fmtNum.format(targetQty)}) harus sama dengan total induk (${fmtNum.format(mainTargetQty)}).`);
+                    }
+                    if (currentMode === 'mode-2' && mainRealQty !== null && realQty !== mainRealQty) {
+                        errors.push(`${matName}: Jumlah diterima (${fmtNum.format(realQty)}) harus sama dengan total induk (${fmtNum.format(mainRealQty)}).`);
+                    }
+                }
+
+                if (pakaiSeri) {
+                    const sppmCheck = evaluateSerialGroup(idx, 'sppm');
+                    if (!sppmCheck.valid) {
+                        errors.push(`${matName} (Seri SPPM): Total seri (${fmtNum.format(sppmCheck.totalSerial)}) tidak cocok dengan jumlah barang (${fmtNum.format(sppmCheck.expectedQty)}).`);
+                    }
+
+                    if (currentMode === 'mode-2') {
+                        const realCheck = evaluateSerialGroup(idx, 'real');
+                        if (!realCheck.valid) {
+                            errors.push(`${matName} (Seri Masuk): Total seri (${fmtNum.format(realCheck.totalSerial)}) tidak cocok dengan jumlah diterima (${fmtNum.format(realCheck.expectedQty)}).`);
+                        }
+                    }
+                }
+            });
+
+            const alertBox = document.getElementById('client-validation-alert');
+            const alertList = document.getElementById('client-validation-list');
+
+            if (errors.length > 0) {
+                e.preventDefault();
+                if (alertList && alertBox) {
+                    alertList.innerHTML = errors.map(err => `<li>${err}</li>`).join('');
+                    alertBox.classList.remove('d-none');
+                    alertBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                return false;
+            } else if (alertBox) {
+                alertBox.classList.add('d-none');
+            }
+        });
+    }
 
     if (categorySelector) {
         categorySelector.addEventListener('change', function() {
@@ -730,41 +1063,60 @@
                     function buildRow(mat, gIndex, noText, isParent) {
                         const hasChildren = mat.children && mat.children.length > 0;
                         const hasCode = (mat.code && mat.code !== '' && mat.code !== '-');
-                        let codeHtml = hasCode ? `<div class="text-muted fw-bold mt-0.5" style="font-size: ${isParent ? '0.8rem' : '0.7rem'};">KODE : ${mat.code}</div>` : '';
+                        let codeHtml = hasCode ? `<div class="text-muted fw-bold mt-0.5" style="font-size: ${isParent ? '0.78rem' : '0.7rem'};">KODE : ${mat.code}</div>` : '';
 
                         let sppmSerialHtml = '';
                         let realSerialHtml = '';
 
-                        if(!(isParent && hasChildren)) {
-                            if (mat.pakai_seri == 1) {
-                                let copyBtnHtml = '';
-                                if (!firstSerialRendered) {
-                                    copyBtnHtml = `<button type="button" class="btn btn-dark py-0 px-1 btn-copy-serial ms-1" style="font-size: 0.55rem; line-height: 1.2;"><i class="fa-solid fa-copy"></i> Copy Semua</button>`;
-                                    firstSerialRendered = true;
-                                }
-                                sppmSerialHtml = `
-                                <div class="mt-1">
-                                    <small class="text-muted" style="font-size:0.65rem;">
-                                        <i class="fa-solid fa-tags"></i> Seri SPPM: ${copyBtnHtml}
-                                    </small>
-                                    <div class="d-flex gap-1 mt-1">
-                                        <input type="text" name="items[${gIndex}][sppm_serial_prefix]" class="form-control form-control-sm text-center sppm-serial-prefix-input fw-bold" data-index="${gIndex}" style="font-size:0.7rem; padding:2px; max-width:40px;" placeholder="Code">
-                                        <input type="text" name="items[${gIndex}][sppm_serial_start]" class="form-control form-control-sm sppm-serial-start-input format-seri" data-index="${gIndex}" style="font-size:0.7rem; padding:2px;" placeholder="Awal">
-                                        <input type="text" name="items[${gIndex}][sppm_serial_end]" class="form-control form-control-sm sppm-serial-end-input format-seri" data-index="${gIndex}" style="font-size:0.7rem; padding:2px;" placeholder="Akhir">
-                                    </div>
-                                </div>`;
-
-                                realSerialHtml = `
-                                <div class="d-flex gap-1 mt-1">
-                                    <input type="text" name="items[${gIndex}][serial_prefix]" class="form-control form-control-sm text-center fw-bold" data-index="${gIndex}" style="font-size:0.65rem; padding:2px; max-width:35px;" placeholder="Code">
-                                    <input type="text" name="items[${gIndex}][serial_start]" class="form-control form-control-sm real-serial-start-input format-seri" data-index="${gIndex}" style="font-size:0.65rem; padding:2px;" placeholder="Awal">
-                                    <input type="text" name="items[${gIndex}][serial_end]" class="form-control form-control-sm real-serial-end-input format-seri" data-index="${gIndex}" style="font-size:0.65rem; padding:2px;" placeholder="Akhir">
-                                </div>`;
+                        if(!(isParent && hasChildren) && mat.pakai_seri == 1) {
+                            let copyBtnHtml = '';
+                            if (!firstSerialRendered) {
+                                copyBtnHtml = `<button type="button" class="btn btn-dark py-0 px-1 btn-copy-serial ms-1" style="font-size: 0.58rem; line-height: 1.3;"><i class="fa-solid fa-copy"></i> Copy Semua</button>`;
+                                firstSerialRendered = true;
                             }
+                            sppmSerialHtml = `
+                            <div class="serial-box-wrapper" data-serial-group="sppm" data-index="${gIndex}">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <small class="text-muted fw-bold" style="font-size:0.66rem;">
+                                        <i class="fa-solid fa-tags me-1"></i>Seri SPPM: ${copyBtnHtml}
+                                    </small>
+                                    <button type="button" class="btn btn-outline-primary py-0 px-1 btn-add-serial-range" data-group="sppm" data-index="${gIndex}" style="font-size: 0.62rem; line-height: 1.3;">
+                                        <i class="fa-solid fa-plus"></i> Rentang
+                                    </button>
+                                </div>
+                                <div class="serial-ranges-list" id="sppm-ranges-list-${gIndex}">
+                                    ${createSerialRangeRowHtml(gIndex, 'sppm', 0)}
+                                </div>
+                                <div class="serial-summary-text" id="sppm-serial-summary-${gIndex}">
+                                    <span class="text-muted">Total Seri: 0 / 0</span>
+                                    <span class="badge bg-secondary" style="font-size: 0.62rem;">Kosong (0)</span>
+                                </div>
+                            </div>`;
+
+                            realSerialHtml = `
+                            <div class="serial-box-wrapper" data-serial-group="real" data-index="${gIndex}">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <small class="text-muted fw-bold" style="font-size:0.62rem;">Seri Masuk:</small>
+                                    <button type="button" class="btn btn-outline-warning text-dark py-0 px-1 btn-add-serial-range" data-group="real" data-index="${gIndex}" style="font-size: 0.6rem; line-height: 1.2;">
+                                        <i class="fa-solid fa-plus"></i> Rentang
+                                    </button>
+                                </div>
+                                <div class="serial-ranges-list" id="real-ranges-list-${gIndex}">
+                                    ${createSerialRangeRowHtml(gIndex, 'real', 0)}
+                                </div>
+                                <div class="serial-summary-text" id="real-serial-summary-${gIndex}">
+                                    <span class="text-muted">Seri: 0 / 0</span>
+                                    <span class="badge bg-secondary" style="font-size: 0.6rem;">Kosong (0)</span>
+                                </div>
+                            </div>`;
                         }
+
+                        const isMainVal = mat.ismain || 0;
+                        const isJmlxVal = mat.jmlxinduk || 0;
 
                         let html = `
                             <input type="hidden" name="items[${gIndex}][material_id]" value="${mat.id}">
+                            <input type="hidden" name="items[${gIndex}][is_linked]" id="is_linked_${gIndex}" value="${isJmlxVal == 1 ? 1 : 0}">
                             <td class="text-center fw-bold text-muted row-number-span" style="font-size: 0.85rem;">${noText}</td>
                             <td>
                                 ${!isParent ? '<i class="fa-solid fa-turn-up fa-rotate-90 text-muted me-1 opacity-50"></i>' : ''}
@@ -779,14 +1131,12 @@
                             for(let b=1; b<=maxBatches; b++) { html += `<td class="col-tahap-${b} d-none"></td>`; }
                             html += `<td class="col-kekurangan d-none"></td>`;
                         } else {
-                            const isMainVal = mat.ismain || 0;
-                            const isJmlxVal = mat.jmlxinduk || 0;
                             const readonlyAttr = (isJmlxVal == 1) ? 'readonly tabindex="-1"' : '';
                             
                             let unlinkBtnHtml = '';
                             if (isJmlxVal == 1) {
                                 unlinkBtnHtml = `
-                                <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-target="target_${gIndex}">
+                                <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-index="${gIndex}" data-target="target_${gIndex}">
                                     <i class="fa-solid fa-link-slash"></i>
                                 </button>`;
                             }
@@ -794,7 +1144,7 @@
                             html += `
                             <td>
                                 <div class="d-flex justify-content-center align-items-center">
-                                    <input type="number" name="items[${gIndex}][target_qty]" id="target_${gIndex}" class="form-control form-control-sm text-center fw-bold text-primary data-qty-input" style="max-width: 80px;" data-index="${gIndex}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" value="" min="0" ${readonlyAttr}>
+                                    <input type="number" name="items[${gIndex}][target_qty]" id="target_${gIndex}" class="form-control form-control-sm text-center fw-bold text-primary data-qty-input" style="max-width: 82px;" data-index="${gIndex}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" value="" min="0" ${readonlyAttr}>
                                     ${unlinkBtnHtml}
                                 </div>
                             </td>
@@ -827,7 +1177,7 @@
                                 if(b == currentBatch) {
                                     html += `<td class="td-real-batch col-tahap-${b} d-none">
                                         <div class="d-flex justify-content-center align-items-center">
-                                            <input type="number" name="items[${gIndex}][qty_received]" id="received_${gIndex}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" style="max-width: 80px;" data-index="${gIndex}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" value="" min="0" ${readonlyAttr}>
+                                            <input type="number" name="items[${gIndex}][qty_received]" id="received_${gIndex}" class="form-control form-control-sm text-center fw-bold border-warning text-warning data-real-input" style="max-width: 82px;" data-index="${gIndex}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" value="" min="0" ${readonlyAttr}>
                                             ${unlinkBtnHtml.replace(`target_${gIndex}`, `received_${gIndex}`)}
                                         </div>
                                         ${realSerialHtml}
@@ -859,6 +1209,12 @@
 
                     materials.forEach((material) => {
                         let row = document.createElement('tr');
+                        row.className = 'inbound-item-row';
+                        row.dataset.index = globalIndex;
+                        row.dataset.name = material.name;
+                        row.dataset.pakaiseri = material.pakai_seri || 0;
+                        row.dataset.ismain = material.ismain || 0;
+
                         let currentNoText = (parentNo++); 
                         row.innerHTML = buildRow(material, globalIndex, currentNoText, true);
                         itemsContainer.appendChild(row);
@@ -867,6 +1223,12 @@
                         if (material.children && material.children.length > 0) {
                             material.children.forEach(child => {
                                 let childRow = document.createElement('tr');
+                                childRow.className = 'inbound-item-row';
+                                childRow.dataset.index = globalIndex;
+                                childRow.dataset.name = child.name;
+                                childRow.dataset.pakaiseri = child.pakai_seri || 0;
+                                childRow.dataset.ismain = child.ismain || 0;
+
                                 childRow.innerHTML = buildRow(child, globalIndex, '', false);
                                 itemsContainer.appendChild(childRow);
                                 globalIndex++;
@@ -998,7 +1360,6 @@
         }
     });
 
-    // SCRIPT PREVIEW FILE LAMPIRAN GAMBAR / PDF
     const fileLampiran = document.getElementById('file_lampiran');
     const previewContainer = document.getElementById('preview-container');
 
