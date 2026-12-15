@@ -8,52 +8,16 @@
     .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
     .stat-card.active-filter { border-width: 2px; }
 
-    /* Tabel Standar (Tab 1) */
-    .table-wrapper-ketahanan {
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        overflow-x: auto;
-        background: #ffffff;
-    }
-    .table-ketahanan {
-        width: 100%;
-        border-collapse: collapse;
-        margin-bottom: 0;
-    }
-    .table-ketahanan thead th {
-        background-color: #f1f5f9;
-        color: #334155;
-        font-size: 0.74rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.02em;
-        padding: 12px 14px;
-        border-bottom: 2px solid #94a3b8;
-        vertical-align: middle;
-        white-space: nowrap;
-    }
-    .table-ketahanan tbody td {
-        padding: 12px 14px;
-        vertical-align: middle;
-        border-bottom: 1px solid #cbd5e1;
-    }
-    .table-standar tbody tr:nth-child(odd) { background-color: #ffffff; }
-    .table-standar tbody tr:nth-child(even) { background-color: #f8fafc; }
-    .table-standar tbody tr:hover { background-color: #eff6ff !important; }
-    .row-accent-kritis td:first-child { border-left: 4px solid #dc2626; }
-    .row-accent-waspada td:first-child { border-left: 4px solid #f59e0b; }
-    .row-accent-aman td:first-child { border-left: 4px solid #16a34a; }
-
     /* ===================================================================== */
-    /* DESAIN CARD PER ITEM UNTUK TAB EXPERIMENTAL                           */
+    /* DESAIN CARD PER ITEM (DIGUNAKAN PADA TAB 1 & TAB 2)                   */
     /* ===================================================================== */
-    .exp-cards-container {
+    .ketahanan-cards-container {
         background-color: #f1f5f9;
         border: 1px solid #cbd5e1;
         border-radius: 10px;
         padding: 14px;
     }
-    .exp-item-card {
+    .ketahanan-item-card {
         background-color: #ffffff;
         border: 1px solid #cbd5e1;
         border-radius: 10px;
@@ -62,35 +26,37 @@
         overflow: hidden;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
-    .exp-item-card:last-child {
+    .ketahanan-item-card:last-child {
         margin-bottom: 0;
     }
-    .exp-item-card:hover {
+    .ketahanan-item-card:hover {
         border-color: #94a3b8;
         box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
     }
-    .exp-item-card.card-status-kritis { border-left: 5px solid #dc2626; }
-    .exp-item-card.card-status-waspada { border-left: 5px solid #f59e0b; }
-    .exp-item-card.card-status-aman { border-left: 5px solid #16a34a; }
+    .ketahanan-item-card.card-status-kritis { border-left: 5px solid #dc2626; }
+    .ketahanan-item-card.card-status-waspada { border-left: 5px solid #f59e0b; }
+    .ketahanan-item-card.card-status-aman { border-left: 5px solid #16a34a; }
 
-    .exp-card-header {
+    .ketahanan-card-body {
         padding: 14px 16px;
-        cursor: pointer;
-        user-select: none;
         transition: background-color 0.15s ease;
     }
-    .exp-card-header:hover {
+    .ketahanan-card-body.is-clickable {
+        cursor: pointer;
+        user-select: none;
+    }
+    .ketahanan-card-body.is-clickable:hover {
         background-color: #f8fafc;
     }
-    .exp-card-header .chevron-icon {
+    .ketahanan-card-body.is-clickable .chevron-icon {
         transition: transform 0.2s ease;
         color: #64748b;
     }
-    .exp-card-header[aria-expanded="true"] {
+    .ketahanan-card-body.is-clickable[aria-expanded="true"] {
         background-color: #eff6ff;
         border-bottom: 1px solid #bfdbfe;
     }
-    .exp-card-header[aria-expanded="true"] .chevron-icon {
+    .ketahanan-card-body.is-clickable[aria-expanded="true"] .chevron-icon {
         transform: rotate(90deg);
         color: #0d6efd;
     }
@@ -102,7 +68,7 @@
         padding: 7px 10px;
         height: 100%;
     }
-    .exp-card-header[aria-expanded="true"] .metric-pill-box {
+    .ketahanan-card-body.is-clickable[aria-expanded="true"] .metric-pill-box {
         background-color: #ffffff;
         border-color: #dbeafe;
     }
@@ -116,7 +82,7 @@
         margin-bottom: 2px;
     }
 
-    /* Area Collapse di Dalam Card yang Sama */
+    /* Area Collapse di Dalam Card Tab 2 */
     .exp-card-collapse-body {
         background-color: #f8fafc;
         padding: 16px;
@@ -285,86 +251,127 @@
 
     @if($activeTab === 'standar')
         <!-- =============================================================== -->
-        <!-- TAB 1: KETAHANAN RATE USAGE                                     -->
+        <!-- TAB 1: KETAHANAN RATE USAGE (METODE 1 ITEM = 1 CARD MANDIRI)    -->
         <!-- =============================================================== -->
-        <div class="table-wrapper-ketahanan">
-            <table class="table-ketahanan table-standar">
-                <thead>
-                    <tr>
-                        <th width="5%" class="text-center">No</th>
-                        <th width="31%">Nama Barang / Materiil</th>
-                        <th width="13%">Kategori</th>
-                        <th width="13%" class="text-end">Stok Gudang</th>
-                        <th width="12%" class="text-end">Rate Usage</th>
-                        <th width="15%" class="text-center">Estimasi Bertahan</th>
-                        <th width="11%" class="text-center">Perkiraan Habis</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($standarMaterials as $index => $material)
-                        @php
-                            $percent = min(100, round(($material->months_left / 6) * 100));
-                            $barColor = $material->std_status_code === 'kritis'
-                                ? 'bg-danger'
-                                : ($material->std_status_code === 'waspada' ? 'bg-warning' : 'bg-success');
-                        @endphp
-                        <tr class="row-accent-{{ $material->std_status_code }}">
-                            <td class="text-center fw-bold text-muted" style="font-size: 0.85rem;">{{ $index + 1 }}</td>
-                            <td>
-                                <span class="fw-bold text-dark d-block" style="font-size: 0.86rem;">{{ $material->name }}</span>
-                                @if($material->parent)
-                                    <small class="text-muted d-block" style="font-size: 0.72rem;">
-                                        <i class="fa-solid fa-folder me-1"></i>Induk: {{ $material->parent->name }}
-                                    </small>
-                                @endif
-                                @if($material->code && $material->code !== '-')
-                                    <small class="text-muted" style="font-size: 0.72rem;">Kode: {{ $material->code }}</small>
-                                @endif
-                            </td>
-                            <td>
-                                <span class="badge bg-white text-secondary border px-2 py-1" style="font-size: 0.73rem;">
-                                    {{ $material->category->name ?? '-' }}
-                                </span>
-                            </td>
-                            <td class="text-end fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}" style="font-size: 0.86rem;">
-                                {{ number_format($material->current_stock, 0, ',', '.') }}
-                                <small class="text-muted fw-normal">{{ $material->satuan }}</small>
-                            </td>
-                            <td class="text-end fw-semibold text-dark" style="font-size: 0.85rem;">
-                                {{ number_format($material->rate_usage, 0, ',', '.') }}
-                                <small class="text-muted fw-normal">/ bln</small>
-                            </td>
-                            <td class="text-center">
-                                <span class="badge {{ $material->std_badge_class }} px-2 py-1 mb-1" style="font-size: 0.75rem;">
-                                    @if($material->current_stock <= 0)
-                                        0 Bulan (Habis)
-                                    @else
-                                        {{ $material->months_left }} Bulan (±{{ number_format($material->days_left, 0, ',', '.') }} hr)
-                                    @endif
-                                </span>
-                                <div class="progress progress-thin mx-auto" style="max-width: 110px;">
-                                    <div class="progress-bar {{ $barColor }}" role="progressbar" style="width: {{ $percent }}%"></div>
+        @if($standarMaterials->isEmpty())
+            <div class="text-center py-5 text-muted bg-light rounded border">
+                <i class="fa-solid fa-shield-halved fs-2 mb-2 opacity-25"></i>
+                <p class="mb-0 small">Tidak ada materiil dengan <code>rate_usage &gt; 0</code> yang sesuai dengan filter pencarian.</p>
+            </div>
+        @else
+            <div class="ketahanan-cards-container">
+                @foreach($standarMaterials as $index => $material)
+                    @php
+                        $percent = min(100, round(($material->months_left / 6) * 100));
+                        $barColor = $material->std_status_code === 'kritis'
+                            ? 'bg-danger'
+                            : ($material->std_status_code === 'waspada' ? 'bg-warning' : 'bg-success');
+                    @endphp
+                    <div class="ketahanan-item-card card-status-{{ $material->std_status_code }}">
+                        <div class="ketahanan-card-body">
+                            <div class="row g-2 align-items-center">
+                                <!-- KIRI: NOMOR, NAMA BARANG, KATEGORI, INDUK & KODE -->
+                                <div class="col-12 col-xl-4">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <div class="pt-1 text-nowrap">
+                                            <span class="badge bg-light text-dark border fw-bold" style="font-size: 0.72rem;">#{{ $index + 1 }}</span>
+                                        </div>
+                                        <div>
+                                            <div class="fw-bold text-dark" style="font-size: 0.92rem; line-height: 1.3;">
+                                                {{ $material->name }}
+                                            </div>
+                                            <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                                                <span class="badge bg-light text-secondary border" style="font-size: 0.68rem;">
+                                                    {{ $material->category->name ?? '-' }}
+                                                </span>
+                                                @if($material->parent)
+                                                    <span class="badge bg-light text-muted border" style="font-size: 0.68rem;">
+                                                        <i class="fa-solid fa-folder me-1"></i>{{ $material->parent->name }}
+                                                    </span>
+                                                @endif
+                                                @if($material->code && $material->code !== '-')
+                                                    <span class="badge bg-light text-muted border" style="font-size: 0.68rem;">
+                                                        Kode: {{ $material->code }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
-                            </td>
-                            <td class="text-center" style="font-size: 0.8rem;">
-                                @if($material->current_stock <= 0)
-                                    <span class="text-danger fw-bold">Sekarang</span>
-                                @else
-                                    <span class="text-dark fw-semibold">{{ $material->estimasi_habis }}</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="text-center py-5 text-muted bg-white">
-                                <i class="fa-solid fa-shield-halved fs-2 mb-2 opacity-25"></i>
-                                <p class="mb-0 small">Tidak ada materiil dengan <code>rate_usage &gt; 0</code> yang sesuai dengan filter pencarian.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+
+                                <!-- KANAN: 5 KOTAK METRIK KETAHANAN -->
+                                <div class="col-12 col-xl-8">
+                                    <div class="row g-2 align-items-stretch">
+                                        <!-- 1. STOK GUDANG -->
+                                        <div class="col-6 col-sm-4 col-md-2">
+                                            <div class="metric-pill-box text-end">
+                                                <span class="metric-pill-label">Stok Gudang</span>
+                                                <span class="fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }} d-block" style="font-size: 0.88rem;">
+                                                    {{ number_format($material->current_stock, 0, ',', '.') }}
+                                                </span>
+                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->satuan }}</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- 2. RATE USAGE -->
+                                        <div class="col-6 col-sm-4 col-md-2">
+                                            <div class="metric-pill-box text-end">
+                                                <span class="metric-pill-label">Rate Usage</span>
+                                                <span class="fw-bold text-dark d-block" style="font-size: 0.88rem;">
+                                                    {{ number_format($material->rate_usage, 0, ',', '.') }}
+                                                </span>
+                                                <small class="text-muted" style="font-size: 0.68rem;">{{ $material->satuan }} / bln</small>
+                                            </div>
+                                        </div>
+
+                                        <!-- 3. ESTIMASI BERTAHAN -->
+                                        <div class="col-6 col-sm-4 col-md-3">
+                                            <div class="metric-pill-box text-center d-flex flex-column justify-content-center">
+                                                <span class="metric-pill-label">Estimasi Bertahan</span>
+                                                <span class="fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-dark' }} d-block mb-1" style="font-size: 0.82rem;">
+                                                    @if($material->current_stock <= 0)
+                                                        0 Bulan (Habis)
+                                                    @else
+                                                        {{ $material->months_left }} Bln (±{{ number_format($material->days_left, 0, ',', '.') }} hr)
+                                                    @endif
+                                                </span>
+                                                <div class="progress progress-thin mx-auto w-100" style="max-width: 120px;">
+                                                    <div class="progress-bar {{ $barColor }}" role="progressbar" style="width: {{ $percent }}%"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- 4. PERKIRAAN HABIS -->
+                                        <div class="col-6 col-sm-6 col-md-3">
+                                            <div class="metric-pill-box text-center d-flex flex-column justify-content-center">
+                                                <span class="metric-pill-label">Perkiraan Habis</span>
+                                                @if($material->current_stock <= 0)
+                                                    <span class="text-danger fw-bold d-block" style="font-size: 0.85rem;">Sekarang</span>
+                                                    <small class="text-muted" style="font-size: 0.68rem;">Stok kosong</small>
+                                                @else
+                                                    <span class="text-dark fw-bold d-block" style="font-size: 0.85rem;">{{ $material->estimasi_habis }}</span>
+                                                    <small class="text-muted" style="font-size: 0.68rem;">Basis rate manual</small>
+                                                @endif
+                                            </div>
+                                        </div>
+
+                                        <!-- 5. STATUS -->
+                                        <div class="col-12 col-sm-6 col-md-2">
+                                            <div class="metric-pill-box text-center d-flex flex-column justify-content-center align-items-center">
+                                                <span class="metric-pill-label">Status</span>
+                                                <span class="badge {{ $material->std_badge_class }} px-2 py-1 text-uppercase mt-1" style="font-size: 0.7rem;">
+                                                    {{ $material->std_status_code }}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     @else
         <!-- =============================================================== -->
         <!-- TAB 2: EXPERIMENTAL (METODE 1 ITEM = 1 CARD MANDIRI)            -->
@@ -383,14 +390,14 @@
                 <p class="mb-0 small">Tidak ada materiil dengan <code>rate_usage &gt; 0</code> yang sesuai dengan filter pencarian.</p>
             </div>
         @else
-            <div class="exp-cards-container">
+            <div class="ketahanan-cards-container">
                 @foreach($expMaterials as $index => $material)
                     @php
                         $collapseId = 'expMatrixCard_' . $material->id;
                     @endphp
-                    <div class="exp-item-card card-status-{{ $material->exp_status_code }}">
+                    <div class="ketahanan-item-card card-status-{{ $material->exp_status_code }}">
                         <!-- HEADER CARD (KLIK UNTUK EXPAND MATRIKS) -->
-                        <div class="exp-card-header"
+                        <div class="ketahanan-card-body is-clickable"
                              data-bs-toggle="collapse"
                              data-bs-target="#{{ $collapseId }}"
                              aria-expanded="false"
@@ -424,7 +431,7 @@
                                     </div>
                                 </div>
 
-                                <!-- TENGAH & KANAN: 5 KOTAK METRIK + STATUS -->
+                                <!-- TENGAH & KANAN: 6 KOTAK METRIK + STATUS -->
                                 <div class="col-12 col-xl-8">
                                     <div class="row g-2 align-items-stretch">
                                         <!-- 1. STOK GUDANG -->
