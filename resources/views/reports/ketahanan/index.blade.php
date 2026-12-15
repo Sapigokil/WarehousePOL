@@ -3,26 +3,94 @@
 
 @push('styles')
 <style>
-    .form-card { background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; }
-    .stat-card { background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; transition: transform 0.15s ease, box-shadow 0.15s ease; text-decoration: none; display: block; }
+    .form-card { background: #ffffff; border-radius: 8px; border: 1px solid #cbd5e1; }
+    .stat-card { background: #ffffff; border-radius: 8px; border: 1px solid #cbd5e1; transition: transform 0.15s ease, box-shadow 0.15s ease; text-decoration: none; display: block; }
     .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08); }
     .stat-card.active-filter { border-width: 2px; }
-    .table-ketahanan { width: 100%; border-collapse: collapse; }
-    .table-ketahanan th { background-color: #f8fafc; color: #475569; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; padding: 11px 12px; border-bottom: 2px solid #e2e8f0; vertical-align: middle; }
-    .table-ketahanan td { padding: 9px 12px; vertical-align: middle; border-bottom: 1px solid #f1f5f9; }
+
+    /* Tabel Utama dengan Batas Tegas */
+    .table-wrapper-ketahanan {
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        overflow-x: auto;
+        background: #ffffff;
+    }
+    .table-ketahanan {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 0;
+    }
+    .table-ketahanan thead th {
+        background-color: #f1f5f9;
+        color: #334155;
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        padding: 12px 14px;
+        border-bottom: 2px solid #94a3b8;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+    .table-ketahanan tbody td {
+        padding: 12px 14px;
+        vertical-align: middle;
+        border-bottom: 1px solid #cbd5e1;
+    }
+
+    /* Zebra Striping untuk Tab Standar */
+    .table-standar tbody tr:nth-child(odd) { background-color: #ffffff; }
+    .table-standar tbody tr:nth-child(even) { background-color: #f8fafc; }
+    .table-standar tbody tr:hover { background-color: #eff6ff !important; }
+
+    /* Zebra Striping & Hover untuk Tab Experimental (Pasangan Baris Utama + Collapse) */
+    .exp-row-clickable {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
+    .exp-row-clickable.row-odd { background-color: #ffffff; }
+    .exp-row-clickable.row-even { background-color: #f8fafc; }
+    .exp-row-clickable:hover { background-color: #eff6ff !important; }
+
+    /* Garis Aksen Status di Sisi Kiri Baris */
+    .row-accent-kritis td:first-child { border-left: 4px solid #dc2626; }
+    .row-accent-waspada td:first-child { border-left: 4px solid #f59e0b; }
+    .row-accent-aman td:first-child { border-left: 4px solid #16a34a; }
+
+    /* State Saat Baris Dibuka (Expanded) */
+    .exp-row-clickable .chevron-icon { transition: transform 0.2s ease; color: #64748b; }
+    .exp-row-clickable[aria-expanded="true"] {
+        background-color: #e0f2fe !important;
+    }
+    .exp-row-clickable[aria-expanded="true"] td {
+        border-bottom-color: #93c5fd;
+    }
+    .exp-row-clickable[aria-expanded="true"] .chevron-icon {
+        transform: rotate(90deg);
+        color: #0284c7;
+    }
+
+    /* Panel Detail Collapse */
+    .exp-matrix-collapse td {
+        padding: 0 !important;
+        border-bottom: none !important;
+    }
+    .detail-collapse-box {
+        background-color: #f0f9ff;
+        border-left: 4px solid #0284c7;
+        border-bottom: 2px solid #94a3b8;
+        box-shadow: inset 0 3px 6px rgba(15, 23, 42, 0.05);
+    }
+
     .progress-thin { height: 6px; border-radius: 999px; background-color: #e2e8f0; }
     .nav-tabs-ketahanan .nav-link { font-weight: 700; font-size: 0.85rem; color: #64748b; border: 1px solid transparent; border-top-left-radius: 8px; border-top-right-radius: 8px; padding: 10px 18px; }
     .nav-tabs-ketahanan .nav-link:hover { color: #1e293b; background-color: #f8fafc; }
-    .nav-tabs-ketahanan .nav-link.active { color: var(--primary-color, #0d6efd); background-color: #ffffff; border-color: #e2e8f0 #e2e8f0 #ffffff; }
-    .exp-row-clickable { cursor: pointer; transition: background-color 0.12s ease; }
-    .exp-row-clickable:hover { background-color: #f8fafc; }
-    .exp-row-clickable .chevron-icon { transition: transform 0.2s ease; }
-    .exp-row-clickable[aria-expanded="true"] { background-color: #eff6ff; }
-    .exp-row-clickable[aria-expanded="true"] .chevron-icon { transform: rotate(90deg); color: #0d6efd; }
-    .detail-collapse-box { background-color: #f8fafc; border-top: 1px dashed #cbd5e1; border-bottom: 2px solid #e2e8f0; }
+    .nav-tabs-ketahanan .nav-link.active { color: var(--primary-color, #0d6efd); background-color: #ffffff; border-color: #cbd5e1 #cbd5e1 #ffffff; }
+
+    /* Tabel Matriks 12 Bulan di Dalam Collapse */
     .table-matrix { width: 100%; border-collapse: collapse; background: #ffffff; }
-    .table-matrix th { background-color: #1e293b; color: #ffffff; font-size: 0.72rem; font-weight: 700; text-align: center; padding: 7px 6px; border: 1px solid #334155; white-space: nowrap; }
-    .table-matrix td { font-size: 0.76rem; text-align: center; padding: 7px 6px; border: 1px solid #e2e8f0; white-space: nowrap; }
+    .table-matrix th { background-color: #1e293b; color: #ffffff; font-size: 0.72rem; font-weight: 700; text-align: center; padding: 8px 6px; border: 1px solid #334155; white-space: nowrap; }
+    .table-matrix td { font-size: 0.76rem; text-align: center; padding: 8px 6px; border: 1px solid #cbd5e1; white-space: nowrap; }
     .cell-aman { background-color: #f0fdf4; color: #166534; }
     .cell-order { background-color: #fefce8; color: #854d0e; }
     .cell-habis { background-color: #fef2f2; color: #991b1b; }
@@ -179,12 +247,12 @@
         <!-- =============================================================== -->
         <!-- TAB 1: KETAHANAN RATE USAGE                                     -->
         <!-- =============================================================== -->
-        <div class="table-responsive">
-            <table class="table-ketahanan">
+        <div class="table-wrapper-ketahanan">
+            <table class="table-ketahanan table-standar">
                 <thead>
                     <tr>
-                        <th width="4%" class="text-center">No</th>
-                        <th width="32%">Nama Barang / Materiil</th>
+                        <th width="5%" class="text-center">No</th>
+                        <th width="31%">Nama Barang / Materiil</th>
                         <th width="13%">Kategori</th>
                         <th width="13%" class="text-end">Stok Gudang</th>
                         <th width="12%" class="text-end">Rate Usage</th>
@@ -200,10 +268,10 @@
                                 ? 'bg-danger'
                                 : ($material->std_status_code === 'waspada' ? 'bg-warning' : 'bg-success');
                         @endphp
-                        <tr>
+                        <tr class="row-accent-{{ $material->std_status_code }}">
                             <td class="text-center fw-bold text-muted" style="font-size: 0.85rem;">{{ $index + 1 }}</td>
                             <td>
-                                <span class="fw-bold text-dark d-block" style="font-size: 0.85rem;">{{ $material->name }}</span>
+                                <span class="fw-bold text-dark d-block" style="font-size: 0.86rem;">{{ $material->name }}</span>
                                 @if($material->parent)
                                     <small class="text-muted d-block" style="font-size: 0.72rem;">
                                         <i class="fa-solid fa-folder me-1"></i>Induk: {{ $material->parent->name }}
@@ -214,11 +282,11 @@
                                 @endif
                             </td>
                             <td>
-                                <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 0.73rem;">
+                                <span class="badge bg-white text-secondary border px-2 py-1" style="font-size: 0.73rem;">
                                     {{ $material->category->name ?? '-' }}
                                 </span>
                             </td>
-                            <td class="text-end fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}" style="font-size: 0.85rem;">
+                            <td class="text-end fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}" style="font-size: 0.86rem;">
                                 {{ number_format($material->current_stock, 0, ',', '.') }}
                                 <small class="text-muted fw-normal">{{ $material->satuan }}</small>
                             </td>
@@ -261,7 +329,7 @@
         <!-- =============================================================== -->
         <!-- TAB 2: EXPERIMENTAL (MATRIKS 12 BULAN MAJU + ORDER H-3 + SIM)   -->
         <!-- =============================================================== -->
-        <div class="alert alert-primary bg-primary bg-opacity-10 border-0 text-dark py-2 px-3 mb-3 d-flex align-items-start gap-2" style="font-size: 0.8rem;">
+        <div class="alert alert-primary bg-primary bg-opacity-10 border border-primary border-opacity-25 text-dark py-2 px-3 mb-3 d-flex align-items-start gap-2" style="font-size: 0.8rem;">
             <i class="fa-solid fa-flask-vial text-primary mt-1"></i>
             <div>
                 <strong>Proyeksi Pengadaan H-3 Bulan (Acuan Data Jan – Des {{ $baseYear }}):</strong>
@@ -269,17 +337,17 @@
             </div>
         </div>
 
-        <div class="table-responsive">
+        <div class="table-wrapper-ketahanan">
             <table class="table-ketahanan">
                 <thead>
                     <tr>
-                        <th width="4%" class="text-center">No</th>
+                        <th width="5%" class="text-center">No</th>
                         <th width="23%">Nama Barang / Materiil</th>
                         <th width="11%" class="text-end">Stok Gudang</th>
                         <th width="13%" class="text-end">Total Keluar {{ $baseYear }}<br><small class="text-muted fw-normal">(Jan – Des)</small></th>
                         <th width="13%" class="text-center">Puncak {{ $baseYear }}<br><small class="text-muted fw-normal">(Peak Bulanan)</small></th>
                         <th width="13%" class="text-center">Estimasi Habis<br><small class="text-muted fw-normal">(Pola {{ $baseYear }})</small></th>
-                        <th width="14%" class="text-center">Jadwal Wajib Order<br><small class="text-muted fw-normal">(H-3 Bulan)</small></th>
+                        <th width="13%" class="text-center">Jadwal Wajib Order<br><small class="text-muted fw-normal">(H-3 Bulan)</small></th>
                         <th width="9%" class="text-center">Status</th>
                     </tr>
                 </thead>
@@ -287,52 +355,53 @@
                     @forelse($expMaterials as $index => $material)
                         @php
                             $collapseId = 'expMatrixRow_' . $material->id;
+                            $zebraClass = $index % 2 === 0 ? 'row-odd' : 'row-even';
                         @endphp
-                        <tr class="exp-row-clickable"
+                        <tr class="exp-row-clickable {{ $zebraClass }} row-accent-{{ $material->exp_status_code }}"
                             data-bs-toggle="collapse"
                             data-bs-target="#{{ $collapseId }}"
                             aria-expanded="false"
                             aria-controls="{{ $collapseId }}">
                             <td class="text-center fw-bold text-muted" style="font-size: 0.85rem;">
-                                <i class="fa-solid fa-chevron-right chevron-icon me-1" style="font-size: 0.7rem;"></i>{{ $index + 1 }}
+                                <i class="fa-solid fa-chevron-right chevron-icon me-1" style="font-size: 0.72rem;"></i>{{ $index + 1 }}
                             </td>
                             <td>
-                                <span class="fw-bold text-dark d-block" style="font-size: 0.85rem;">{{ $material->name }}</span>
+                                <span class="fw-bold text-dark d-block" style="font-size: 0.86rem;">{{ $material->name }}</span>
                                 <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
-                                    <span class="badge bg-light text-secondary border" style="font-size: 0.67rem;">
+                                    <span class="badge bg-white text-secondary border" style="font-size: 0.68rem;">
                                         {{ $material->category->name ?? '-' }}
                                     </span>
                                     @if($material->exp_is_spiky)
-                                        <span class="badge bg-purple text-white" style="background-color: #7c3aed; font-size: 0.67rem;" title="{{ $material->exp_spike_ratio }}% pengeluaran 2026 terjadi dalam 1 bulan puncak">
+                                        <span class="badge text-white" style="background-color: #7c3aed; font-size: 0.67rem;" title="{{ $material->exp_spike_ratio }}% pengeluaran {{ $baseYear }} terjadi dalam 1 bulan puncak">
                                             <i class="fa-solid fa-bolt me-1"></i>Lonjakan Tajam ({{ $material->exp_spike_ratio }}%)
                                         </span>
                                     @endif
                                 </div>
-                                <small class="text-muted d-block mt-1" style="font-size: 0.71rem;">
+                                <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
                                     {{ $material->exp_pattern }}
                                 </small>
                             </td>
-                            <td class="text-end fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}" style="font-size: 0.85rem;">
+                            <td class="text-end fw-bold {{ $material->current_stock <= 0 ? 'text-danger' : 'text-primary' }}" style="font-size: 0.86rem;">
                                 {{ number_format($material->current_stock, 0, ',', '.') }}
                                 <small class="text-muted fw-normal d-block" style="font-size: 0.7rem;">{{ $material->satuan }}</small>
                             </td>
-                            <td class="text-end" style="font-size: 0.83rem;">
+                            <td class="text-end" style="font-size: 0.84rem;">
                                 <span class="fw-bold text-dark">{{ number_format($material->exp_total_year, 0, ',', '.') }}</span>
                                 <small class="text-muted d-block" style="font-size: 0.7rem;">
                                     {{ $material->exp_tx_count }} SPPM ({{ $material->exp_active_months }} bln)
                                 </small>
                             </td>
-                            <td class="text-center" style="font-size: 0.82rem;">
+                            <td class="text-center" style="font-size: 0.83rem;">
                                 @if($material->exp_peak_qty > 0)
                                     <span class="fw-bold text-dark d-block">{{ number_format($material->exp_peak_qty, 0, ',', '.') }}</span>
-                                    <span class="badge bg-secondary bg-opacity-10 text-dark border" style="font-size: 0.7rem;">
+                                    <span class="badge bg-white text-dark border" style="font-size: 0.7rem;">
                                         {{ $material->exp_peak_label }}
                                     </span>
                                 @else
                                     <span class="text-muted">-</span>
                                 @endif
                             </td>
-                            <td class="text-center" style="font-size: 0.82rem;">
+                            <td class="text-center" style="font-size: 0.83rem;">
                                 <span class="fw-bold {{ $material->exp_status_code === 'kritis' ? 'text-danger' : 'text-dark' }} d-block">
                                     {{ $material->exp_depletion_label }}
                                 </span>
@@ -348,7 +417,7 @@
                                         <i class="fa-solid fa-bell me-1"></i>{{ $material->exp_order_label }}
                                     </span>
                                 @else
-                                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary px-2 py-1" style="font-size: 0.73rem;">
+                                    <span class="badge bg-white text-primary border border-primary px-2 py-1" style="font-size: 0.73rem;">
                                         <i class="fa-regular fa-calendar-check me-1"></i>{{ $material->exp_order_label }}
                                     </span>
                                 @endif
@@ -362,7 +431,7 @@
 
                         <!-- COLLAPSIBLE DETAIL ROW: OPSI B (MATRIKS HORIZONTAL 12 BULAN MAJU + SIMULATOR ORDER) -->
                         <tr class="collapse exp-matrix-collapse" id="{{ $collapseId }}">
-                            <td colspan="8" class="p-0">
+                            <td colspan="8">
                                 <div class="detail-collapse-box p-3 p-md-4 sim-container" data-sim='@json($material->sim_payload)'>
                                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
                                         <div>
@@ -375,7 +444,7 @@
                                         </div>
 
                                         <!-- KOTAK SIMULATOR ORDER INBOUND (REAL-TIME) -->
-                                        <div class="d-flex flex-wrap align-items-center gap-2 bg-white border rounded px-3 py-2 shadow-sm">
+                                        <div class="d-flex flex-wrap align-items-center gap-2 bg-white border border-secondary border-opacity-25 rounded px-3 py-2 shadow-sm">
                                             <label class="fw-bold text-dark mb-0" style="font-size: 0.76rem;">
                                                 <i class="fa-solid fa-calculator text-success me-1"></i> Simulasi Tambah Stok Order:
                                             </label>
@@ -398,11 +467,11 @@
                                     </div>
 
                                     <!-- TABEL HORIZONTAL 12 BULAN MAJU -->
-                                    <div class="table-responsive rounded border">
+                                    <div class="table-responsive rounded border border-secondary border-opacity-25 shadow-sm">
                                         <table class="table-matrix">
                                             <thead>
                                                 <tr>
-                                                    <th style="width: 135px; text-align: left; padding-left: 10px;">Indikator</th>
+                                                    <th style="width: 140px; text-align: left; padding-left: 10px;">Indikator</th>
                                                     @foreach($material->exp_matrix_cells as $cell)
                                                         <th>{{ $cell['label'] }}</th>
                                                     @endforeach
@@ -497,7 +566,6 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // Hindari klik input memicu event lain
         input.addEventListener('click', function (e) {
             e.stopPropagation();
         });
@@ -508,7 +576,6 @@ document.addEventListener('DOMContentLoaded', function () {
             const demands24 = payload.demands_24;
             const months12 = payload.months_12 || [];
 
-            // Cari titik habis baru dalam 24 bulan ke depan
             let depletionStep = null;
             if (totalStartStock <= 0) {
                 depletionStep = 0;
@@ -526,7 +593,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
 
-            // Update 12 sel matriks horizontal (step 0..11)
             let runningStock = totalStartStock;
             for (let step = 0; step < 12; step++) {
                 const dem = demands24[step] || 0;
@@ -567,7 +633,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 runningStock = Math.max(0, ending);
             }
 
-            // Update teks ringkasan hasil simulasi
             if (summaryEl) {
                 if (!payload.has_history) {
                     summaryEl.textContent = 'Nihil Keluar 2026 | Order: Belum Perlu';
