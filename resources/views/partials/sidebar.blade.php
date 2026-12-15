@@ -59,6 +59,11 @@
                         <i class="fa-solid fa-magnifying-glass-location"></i> Lacak Nomor Seri
                     </a>
                 </li>
+                <li>
+                    <a href="{{ route('ketahanan.index') }}" class="sidebar-link {{ request()->routeIs('ketahanan.*') ? 'active' : '' }}">
+                        <i class="fa-solid fa-shield-halved"></i> Ketahanan
+                    </a>
+                </li>
                 
                 <li class="nav-item mb-1">
                     <a class="sidebar-link {{ request()->routeIs('reports.*') ? '' : 'collapsed' }}" data-bs-toggle="collapse" href="#reportMenu" role="button" aria-expanded="{{ request()->routeIs('reports.*') ? 'true' : 'false' }}" aria-controls="reportMenu">

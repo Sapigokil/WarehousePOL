@@ -156,6 +156,10 @@ Route::middleware(['auth', 'single.session', 'update.last.seen'])->group(functio
             Route::delete('/{id}', [\App\Http\Controllers\ReportAdjustmentController::class, 'destroy'])->name('destroy');
             Route::delete('/reset/{year}', [\App\Http\Controllers\ReportAdjustmentController::class, 'resetYear'])->name('reset');
         });
+
+        // Menu Ketahanan Stok Gudang
+        Route::get('/reports/ketahanan', [\App\Http\Controllers\KetahananController::class, 'index'])->name('reports.ketahanan');
+        
     });
 
     /* ==============================================
