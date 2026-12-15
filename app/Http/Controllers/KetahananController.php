@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 class KetahananController extends Controller
 {
     /**
-     * Helper nama bulan singkat Bahasa Indonesia (tanpa bergantung locale OS)
+     * Helper nama bulan singkat Bahasa Indonesia
      */
     private function getIndoMonthShort(int $month): string
     {
@@ -25,7 +25,7 @@ class KetahananController extends Controller
     }
 
     /**
-     * Menampilkan Halaman Analitik Ketahanan Stok Gudang (Tab Standar & Tab Experimental)
+     * Menampilkan Halaman Analitik Ketahanan Stok Gudang (Tab Standar & Tab Experimental YoY)
      */
     public function index(Request $request)
     {
@@ -53,18 +53,19 @@ class KetahananController extends Controller
             ->pluck('total', 'material_id')
             ->toArray();
 
-        // 3. Tarik Histori Pengeluaran 12 Bulan Terakhir Berdasarkan Tanggal Riil (out_sppms.sppm_date)
+        // 3. Tarik Histori Pengeluaran Year-to-Year (Jan-Des Tahun Lalu & Jan-Des Tahun Ini)
         $now = Carbon::now();
-        $windowStart = $now->copy()->startOfMonth()->subMonths(11)->toDateString();
-        $windowEnd = $now->copy()->endOfMonth()->toDateString();
+        $thisYear = (int) $now->year;
+        $lastYear = $thisYear - 1;
+        $currentMonth = (int) $now->month;
 
-        $monthlyRows = DB::table('out_details')
+        $yoyRows = DB::table('out_details')
             ->join('out_sppms', 'out_details.out_sppm_id', '=', 'out_sppms.id')
             ->join('materials', 'out_details.material_id', '=', 'materials.id')
             ->where('out_sppms.status', 'completed')
             ->whereNotNull('materials.rate_usage')
             ->where('materials.rate_usage', '>', 0)
-            ->whereBetween('out_sppms.sppm_date', [$windowStart, $windowEnd])
+            ->whereIn(DB::raw('YEAR(out_sppms.sppm_date)'), [$lastYear, $thisYear])
             ->selectRaw('
                 out_details.material_id,
                 YEAR(out_sppms.sppm_date) as yr,
@@ -75,48 +76,48 @@ class KetahananController extends Controller
             ->groupBy('out_details.material_id', DB::raw('YEAR(out_sppms.sppm_date)'), DB::raw('MONTH(out_sppms.sppm_date)'))
             ->get();
 
-        // Susun peta histori bulanan per material
-        // Key bulan (1..12) untuk pola musiman + tracking khusus bulan berjalan
-        $historyMap = [];
-        $currentYear = (int) $now->year;
-        $currentMonth = (int) $now->month;
-
-        foreach ($monthlyRows as $row) {
+        // Susun peta data Januari (1) s/d Desember (12) untuk Tahun Lalu & Tahun Ini
+        $yoyMap = [];
+        foreach ($yoyRows as $row) {
             $matId = $row->material_id;
-            $mo = (int) $row->mo;
             $yr = (int) $row->yr;
+            $mo = (int) $row->mo;
             $qty = (int) $row->total_qty;
             $txCount = (int) $row->sppm_count;
 
-            if (!isset($historyMap[$matId])) {
-                $historyMap[$matId] = [
-                    'by_month'         => array_fill(1, 12, 0),
-                    'current_mo_spent' => 0,
-                    'total_12m'        => 0,
-                    'active_months'    => 0,
-                    'tx_count'         => 0,
-                    'peak_qty'         => 0,
-                    'peak_month'       => null,
-                    'peak_year'        => null,
+            if (!isset($yoyMap[$matId])) {
+                $yoyMap[$matId] = [
+                    'last_by_month' => array_fill(1, 12, 0),
+                    'this_by_month' => array_fill(1, 12, 0),
+                    'last_total'    => 0,
+                    'this_total'    => 0,
+                    'last_active'   => 0,
+                    'this_active'   => 0,
+                    'last_tx'       => 0,
+                    'this_tx'       => 0,
+                    'last_peak_qty' => 0,
+                    'last_peak_mo'  => null,
                 ];
             }
 
-            // Dalam window 12 bulan (startOfMonth()->subMonths(11) s/d endOfMonth()), setiap bulan 1..12 muncul tepat 1 kali
-            $historyMap[$matId]['by_month'][$mo] = $qty;
-            $historyMap[$matId]['total_12m'] += $qty;
-            $historyMap[$matId]['tx_count'] += $txCount;
-
-            if ($qty > 0) {
-                $historyMap[$matId]['active_months']++;
-                if ($qty > $historyMap[$matId]['peak_qty']) {
-                    $historyMap[$matId]['peak_qty'] = $qty;
-                    $historyMap[$matId]['peak_month'] = $mo;
-                    $historyMap[$matId]['peak_year'] = $yr;
+            if ($yr === $lastYear) {
+                $yoyMap[$matId]['last_by_month'][$mo] = $qty;
+                $yoyMap[$matId]['last_total'] += $qty;
+                $yoyMap[$matId]['last_tx'] += $txCount;
+                if ($qty > 0) {
+                    $yoyMap[$matId]['last_active']++;
+                    if ($qty > $yoyMap[$matId]['last_peak_qty']) {
+                        $yoyMap[$matId]['last_peak_qty'] = $qty;
+                        $yoyMap[$matId]['last_peak_mo'] = $mo;
+                    }
                 }
-            }
-
-            if ($yr === $currentYear && $mo === $currentMonth) {
-                $historyMap[$matId]['current_mo_spent'] += $qty;
+            } elseif ($yr === $thisYear) {
+                $yoyMap[$matId]['this_by_month'][$mo] = $qty;
+                $yoyMap[$matId]['this_total'] += $qty;
+                $yoyMap[$matId]['this_tx'] += $txCount;
+                if ($qty > 0) {
+                    $yoyMap[$matId]['this_active']++;
+                }
             }
         }
 
@@ -140,7 +141,7 @@ class KetahananController extends Controller
             ->orderBy('materials.nomor_urut', 'asc')
             ->get();
 
-        // Ringkasan Statistik untuk masing-masing Tab
+        // Ringkasan Statistik
         $summaryStandar = [
             'total_item' => 0,
             'kritis'     => 0,
@@ -203,132 +204,227 @@ class KetahananController extends Controller
             }
 
             // =================================================================
-            // B. PERHITUNGAN TAB 2: EXPERIMENTAL (REPLAY BULANAN + PEAK/ANNUAL)
+            // B. PERHITUNGAN TAB 2: EXPERIMENTAL (YEAR-TO-YEAR JAN-DES + KURVA)
             // =================================================================
-            $hist = $historyMap[$mat->id] ?? [
-                'by_month'         => array_fill(1, 12, 0),
-                'current_mo_spent' => 0,
-                'total_12m'        => 0,
-                'active_months'    => 0,
-                'tx_count'         => 0,
-                'peak_qty'         => 0,
-                'peak_month'       => null,
-                'peak_year'        => null,
+            $yoy = $yoyMap[$mat->id] ?? [
+                'last_by_month' => array_fill(1, 12, 0),
+                'this_by_month' => array_fill(1, 12, 0),
+                'last_total'    => 0,
+                'this_total'    => 0,
+                'last_active'   => 0,
+                'this_active'   => 0,
+                'last_tx'       => 0,
+                'this_tx'       => 0,
+                'last_peak_qty' => 0,
+                'last_peak_mo'  => null,
             ];
 
-            $mat->exp_total_12m = $hist['total_12m'];
-            $mat->exp_active_months = $hist['active_months'];
-            $mat->exp_tx_count = $hist['tx_count'];
-            $mat->exp_peak_qty = $hist['peak_qty'];
-            $mat->exp_peak_label = $hist['peak_month']
-                ? $this->getIndoMonthShort($hist['peak_month']) . ' ' . $hist['peak_year']
+            $mat->exp_last_total = $yoy['last_total'];
+            $mat->exp_this_total = $yoy['this_total'];
+            $mat->exp_last_tx = $yoy['last_tx'];
+            $mat->exp_this_tx = $yoy['this_tx'];
+            $mat->exp_last_active = $yoy['last_active'];
+            $mat->exp_peak_qty = $yoy['last_peak_qty'];
+            $mat->exp_peak_label = $yoy['last_peak_mo']
+                ? $this->getIndoMonthShort($yoy['last_peak_mo']) . ' ' . $lastYear
                 : '-';
 
-            // Klasifikasi Pola Distribusi
-            if ($hist['total_12m'] <= 0) {
-                $mat->exp_pattern = 'Tidak Ada Keluar (1 Thn)';
-            } elseif ($hist['active_months'] <= 2) {
-                $mat->exp_pattern = 'Musiman / Insidental (' . $hist['active_months'] . ' bln/thn)';
-            } elseif ($hist['active_months'] <= 6) {
-                $mat->exp_pattern = 'Periodik (' . $hist['active_months'] . ' bln/thn)';
+            // Klasifikasi Pola Distribusi Tahun Lalu
+            if ($yoy['last_total'] <= 0) {
+                $mat->exp_pattern = 'Tidak Ada Keluar (' . $lastYear . ')';
+            } elseif ($yoy['last_active'] <= 2) {
+                $mat->exp_pattern = 'Musiman / Insidental (' . $yoy['last_active'] . ' bln/' . $lastYear . ')';
+            } elseif ($yoy['last_active'] <= 6) {
+                $mat->exp_pattern = 'Periodik (' . $yoy['last_active'] . ' bln/' . $lastYear . ')';
             } else {
-                $mat->exp_pattern = 'Rutin (' . $hist['active_months'] . ' bln/thn)';
+                $mat->exp_pattern = 'Rutin (' . $yoy['last_active'] . ' bln/' . $lastYear . ')';
             }
 
-            // Simulasi Bulan-ke-Bulan (24 bulan ke depan)
+            // Susun data array grafik Jan-Des (index 0..11)
+            // Garis Merah: Tahun Lalu (Jan - Des penuh)
+            $redSeries = array_values($yoy['last_by_month']);
+
+            // Garis Biru: Tahun Ini (Jan s/d bulan berjalan aktual, lalu proyeksi pola tahun lalu, STOP saat stok habis)
+            $blueSeries = array_fill(0, 12, null);
+            $stopMonthIndex = null; // 0..11 jika stok habis di dalam Jan-Des tahun ini
+            $depletionStep = null;
+            $depletionDate = null;
+            $shortageAtDepletion = 0;
+
+            // Isi realisasi bulan-bulan sebelum bulan berjalan (Jan .. currentMonth - 1)
+            for ($m = 1; $m < $currentMonth; $m++) {
+                $blueSeries[$m - 1] = $yoy['this_by_month'][$m];
+            }
+
             if ($stok <= 0) {
-                $mat->exp_sim_months = 0;
+                // Stok sudah 0 sekarang: tampilkan realisasi bulan berjalan lalu STOP garis biru
+                $blueSeries[$currentMonth - 1] = $yoy['this_by_month'][$currentMonth];
+                $stopMonthIndex = $currentMonth - 1;
+                $depletionStep = 0;
+                $depletionDate = $now->copy();
+                $shortageAtDepletion = $yoy['last_peak_qty'] > 0 ? $yoy['last_peak_qty'] : $rate;
+
                 $mat->exp_depletion_label = 'Habis Sekarang';
-                $mat->exp_shortage_qty = $hist['peak_qty'] > 0 ? $hist['peak_qty'] : $rate;
+                $mat->exp_shortage_qty = $shortageAtDepletion;
                 $mat->exp_status_code = 'kritis';
                 $mat->exp_badge_class = 'bg-danger';
-                $mat->exp_note = 'Stok gudang kosong.';
-            } elseif ($hist['total_12m'] <= 0) {
-                // Tidak ada histori 1 tahun terakhir -> fallback ke rate_usage
+                $mat->exp_note = 'Stok gudang saat ini kosong (0).';
+            } elseif ($yoy['last_total'] <= 0) {
+                // Tidak ada histori keluar pada tahun lalu -> proyeksikan dengan rate_usage manual
+                $simStock = $stok;
+                for ($m = $currentMonth; $m <= 12; $m++) {
+                    $actualMo = ($m === $currentMonth) ? $yoy['this_by_month'][$m] : 0;
+                    $remNeed = ($m === $currentMonth) ? max(0, $rate - $actualMo) : $rate;
+
+                    if ($simStock <= $remNeed) {
+                        $blueSeries[$m - 1] = $actualMo + $simStock;
+                        $stopMonthIndex = $m - 1;
+                        $depletionStep = $m - $currentMonth;
+                        $depletionDate = Carbon::create($thisYear, $m, 1);
+                        $shortageAtDepletion = $remNeed - $simStock;
+                        $simStock = 0;
+                        break;
+                    }
+
+                    $blueSeries[$m - 1] = $actualMo + $remNeed;
+                    $simStock -= $remNeed;
+                }
+
                 $fallbackMonths = round($stok / $rate, 1);
-                $mat->exp_sim_months = $fallbackMonths;
-                $mat->exp_depletion_label = 'Belum ada histori keluar 1 thn';
-                $mat->exp_shortage_qty = 0;
+                $mat->exp_shortage_qty = $shortageAtDepletion;
+
+                if ($depletionDate !== null) {
+                    $mat->exp_depletion_label = $this->getIndoMonthShort((int) $depletionDate->month) . ' ' . $depletionDate->year;
+                } else {
+                    $mat->exp_depletion_label = 'Bertahan > Des ' . $thisYear;
+                }
 
                 if ($fallbackMonths < 2) {
                     $mat->exp_status_code = 'kritis';
                     $mat->exp_badge_class = 'bg-danger';
-                    $mat->exp_note = 'Tanpa histori 1 thn; stok < 2 bln dari rate manual.';
+                    $mat->exp_note = 'Nihil keluar di ' . $lastYear . '; acuan rate manual < 2 bulan.';
                 } elseif ($fallbackMonths <= 5) {
                     $mat->exp_status_code = 'waspada';
                     $mat->exp_badge_class = 'bg-warning text-dark';
-                    $mat->exp_note = 'Tanpa histori 1 thn; mengacu rate manual.';
+                    $mat->exp_note = 'Nihil keluar di ' . $lastYear . '; acuan rate manual 2-5 bulan.';
                 } else {
                     $mat->exp_status_code = 'aman';
                     $mat->exp_badge_class = 'bg-success';
-                    $mat->exp_note = 'Belum ada pengeluaran dalam 12 bulan terakhir.';
+                    $mat->exp_note = 'Nihil keluar di ' . $lastYear . '; stok aman > 5 bulan dari rate manual.';
                 }
             } else {
+                // Simulasi Year-to-Year berbasis pola bulanan Tahun Lalu
                 $simStock = $stok;
-                $depletionStep = null;
-                $depletionDate = null;
-                $shortageAtDepletion = 0;
 
-                // Simulasi hingga 24 bulan (2 siklus tahunan)
-                for ($step = 0; $step < 24; $step++) {
-                    $targetDate = $now->copy()->startOfMonth()->addMonths($step);
-                    $targetMo = (int) $targetDate->month;
+                // 1) Simulasi sisa tahun ini (bulan berjalan s/d Desember) untuk grafik Jan-Des & deteksi stop point
+                for ($m = $currentMonth; $m <= 12; $m++) {
+                    $baselineDemand = $yoy['last_by_month'][$m];
 
-                    $expectedDemand = $hist['by_month'][$targetMo] ?? 0;
+                    if ($m === $currentMonth) {
+                        $actualThisMo = $yoy['this_by_month'][$m];
+                        $remDemand = max(0, $baselineDemand - $actualThisMo);
 
-                    // Untuk bulan berjalan (step 0), kurangi dengan realisasi yang sudah keluar bulan ini
-                    if ($step === 0) {
-                        $expectedDemand = max(0, $expectedDemand - $hist['current_mo_spent']);
-                    }
-
-                    if ($expectedDemand > 0) {
-                        if ($simStock < $expectedDemand) {
-                            $depletionStep = $step;
-                            $depletionDate = $targetDate;
-                            $shortageAtDepletion = $expectedDemand - $simStock;
-                            break;
+                        if ($remDemand > 0) {
+                            if ($simStock <= $remDemand) {
+                                $blueSeries[$m - 1] = $actualThisMo + $simStock;
+                                $stopMonthIndex = $m - 1;
+                                $depletionStep = 0;
+                                $depletionDate = Carbon::create($thisYear, $m, 1);
+                                $shortageAtDepletion = $remDemand - $simStock;
+                                $simStock = 0;
+                                break;
+                            }
+                            $simStock -= $remDemand;
+                            $blueSeries[$m - 1] = $actualThisMo + $remDemand;
+                        } else {
+                            $blueSeries[$m - 1] = $actualThisMo;
                         }
-                        $simStock -= $expectedDemand;
+                    } else {
+                        if ($baselineDemand > 0) {
+                            if ($simStock <= $baselineDemand) {
+                                $blueSeries[$m - 1] = $simStock;
+                                $stopMonthIndex = $m - 1;
+                                $depletionStep = $m - $currentMonth;
+                                $depletionDate = Carbon::create($thisYear, $m, 1);
+                                $shortageAtDepletion = $baselineDemand - $simStock;
+                                $simStock = 0;
+                                break;
+                            }
+                            $simStock -= $baselineDemand;
+                            $blueSeries[$m - 1] = $baselineDemand;
+                        } else {
+                            $blueSeries[$m - 1] = 0;
+                        }
                     }
                 }
 
-                if ($depletionStep !== null) {
-                    $mat->exp_sim_months = $depletionStep;
+                // 2) Jika stok masih tersisa melewati Desember tahun ini, lanjutkan simulasi ke tahun berikutnya (s/d 24 bulan total)
+                if ($depletionDate === null && $simStock > 0) {
+                    $monthsPassedThisYear = (12 - $currentMonth) + 1;
+                    for ($nextStep = 0; $nextStep < 18; $nextStep++) {
+                        $targetDate = Carbon::create($thisYear + 1, 1, 1)->addMonths($nextStep);
+                        $targetMo = (int) $targetDate->month;
+                        $baselineDemand = $yoy['last_by_month'][$targetMo];
+
+                        if ($baselineDemand > 0) {
+                            if ($simStock <= $baselineDemand) {
+                                $depletionStep = $monthsPassedThisYear + $nextStep;
+                                $depletionDate = $targetDate;
+                                $shortageAtDepletion = $baselineDemand - $simStock;
+                                $simStock = 0;
+                                break;
+                            }
+                            $simStock -= $baselineDemand;
+                        }
+                    }
+                }
+
+                if ($depletionDate !== null) {
                     $mat->exp_depletion_label = $this->getIndoMonthShort((int) $depletionDate->month) . ' ' . $depletionDate->year;
                     $mat->exp_shortage_qty = $shortageAtDepletion;
                 } else {
-                    $mat->exp_sim_months = 24;
-                    $mat->exp_depletion_label = '> 24 Bulan (' . $this->getIndoMonthShort((int) $now->month) . ' ' . ($now->year + 2) . ')';
+                    $mat->exp_depletion_label = '> Des ' . ($thisYear + 1);
                     $mat->exp_shortage_qty = 0;
                 }
 
-                // Evaluasi Gabungan: Simulasi Kalender + Kecukupan Terhadap Peak & Kebutuhan Tahunan
-                $isBelowPeak = ($hist['peak_qty'] > 0 && $stok < $hist['peak_qty']);
-                $isBelowAnnual = ($stok < $hist['total_12m']);
+                // Evaluasi Gabungan: Simulasi Kalender YoY + Kecukupan Terhadap Peak & Total Tahun Lalu
+                $isBelowPeak = ($yoy['last_peak_qty'] > 0 && $stok < $yoy['last_peak_qty']);
+                $isBelowAnnual = ($stok < $yoy['last_total']);
 
                 if ($depletionStep !== null && $depletionStep < 2) {
                     $mat->exp_status_code = 'kritis';
                     $mat->exp_badge_class = 'bg-danger';
-                    $mat->exp_note = 'Akan habis pada ' . $mat->exp_depletion_label . ' (kurang ' . number_format($shortageAtDepletion, 0, ',', '.') . ').';
+                    $mat->exp_note = 'Akan habis pada ' . $mat->exp_depletion_label . ' (defisit ' . number_format($shortageAtDepletion, 0, ',', '.') . ').';
                 } elseif ($isBelowPeak) {
                     $mat->exp_status_code = 'kritis';
                     $mat->exp_badge_class = 'bg-danger';
-                    $kurangPeak = $hist['peak_qty'] - $stok;
+                    $kurangPeak = $yoy['last_peak_qty'] - $stok;
                     $mat->exp_note = 'Stok di bawah puncak ' . $mat->exp_peak_label . ' (kurang ' . number_format($kurangPeak, 0, ',', '.') . ').';
                 } elseif (($depletionStep !== null && $depletionStep <= 5) || $isBelowAnnual) {
                     $mat->exp_status_code = 'waspada';
                     $mat->exp_badge_class = 'bg-warning text-dark';
                     if ($depletionStep !== null && $depletionStep <= 5) {
-                        $mat->exp_note = 'Cukup untuk puncak terdekat, tapi habis di ' . $mat->exp_depletion_label . '.';
+                        $mat->exp_note = 'Aman puncak terdekat, namun habis di ' . $mat->exp_depletion_label . '.';
                     } else {
-                        $mat->exp_note = 'Aman melewati puncak, namun di bawah total 1 tahun (' . number_format($hist['total_12m'], 0, ',', '.') . ').';
+                        $mat->exp_note = 'Melewati puncak, tetapi di bawah total ' . $lastYear . ' (' . number_format($yoy['last_total'], 0, ',', '.') . ').';
                     }
                 } else {
                     $mat->exp_status_code = 'aman';
                     $mat->exp_badge_class = 'bg-success';
-                    $mat->exp_note = 'Mencukupi kebutuhan 1 tahun & lonjakan puncak.';
+                    $mat->exp_note = 'Mencukupi kebutuhan 1 tahun & lonjakan puncak ' . $lastYear . '.';
                 }
             }
+
+            // Payload JSON untuk grafik kurva tiap baris
+            $mat->chart_payload = [
+                'last_year_label' => 'Tahun Lalu (' . $lastYear . ')',
+                'this_year_label' => 'Tahun Ini (' . $thisYear . ')',
+                'red_series'      => $redSeries,
+                'blue_series'     => $blueSeries,
+                'current_mo_idx'  => $currentMonth - 1,
+                'stop_mo_idx'     => $stopMonthIndex,
+                'satuan'          => $mat->satuan,
+            ];
 
             $summaryExp['total_item']++;
             $summaryExp[$mat->exp_status_code]++;
@@ -349,6 +445,8 @@ class KetahananController extends Controller
             'summaryExp',
             'activeSummary',
             'activeTab',
+            'thisYear',
+            'lastYear',
             'search',
             'categoryId',
             'statusFilter'
