@@ -8,6 +8,7 @@
     .field-label { font-size: 0.75rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 5px; display: block; }
     .custom-input { background-color: #f8fafc; border: 1px solid #cbd5e1 !important; border-radius: 6px; padding: 8px 12px; font-size: 0.9rem; color: #334155; }
     .custom-input:focus { background-color: #ffffff; border-color: var(--primary-color) !important; box-shadow: none; }
+    .data-qty-input[readonly] { background-color: #f1f5f9; opacity: 0.85; cursor: not-allowed; border-style: dashed !important; }
     
     .table-form { width: 100%; border-collapse: collapse; }
     .table-form th { background-color: #f8fafc; color: #475569; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; padding: 10px 10px; border-bottom: 2px solid #e2e8f0; vertical-align: middle;}
@@ -27,11 +28,8 @@
 
 @section('content')
 @php
-    // Cek dengan isset untuk mencegah undefined variable error
     $isCompleted = isset($outbound) && $outbound->status === 'completed';
     $readOnlyMode = isset($isReadonly) && $isReadonly;
-    
-    // REVISI: isLocked HANYA aktif jika benar-benar berada di halaman SHOW (readOnlyMode = true)
     $isLocked = $readOnlyMode; 
 
     // BACA PENGATURAN ALLOW MINUS STOCK DARI DATABASE
@@ -67,7 +65,7 @@
         return "{$p}<span class='fw-bold'>{$s_formatted}</span> <span class='fw-normal mx-1'>s/d</span> <span class='fw-bold'>{$e_formatted}</span>";
     };
 
-    // REVISI: Tarik rentang nomor seri lama yang sudah ter-simpan untuk disuntikkan kembali ke input
+    // Tarik rentang nomor seri lama yang sudah ter-simpan untuk disuntikkan kembali ke input
     $savedSerials = [];
     if(isset($outbound) && !$readOnlyMode) {
         foreach($outbound->details as $det) {
@@ -229,10 +227,10 @@
                                 @if(!$isLocked)
                                 <th width="10%" class="text-center text-info">Tersedia</th>
                                 @endif
-                                <th width="10%" class="text-center text-danger">Jumlah<br><small>(Angka)</small></th>
+                                <th width="11%" class="text-center text-danger">Jumlah<br><small>(Angka)</small></th>
                                 <th width="15%">Banyaknya<br><small>(Huruf)</small></th>
                                 <th width="12%" class="text-end">Hrg Satuan<br><small>(Rp)</small></th>
-                                <th width="15%" class="text-end">Jumlah<br><small>(Rp)</small></th>
+                                <th width="14%" class="text-end">Jumlah<br><small>(Rp)</small></th>
                             </tr>
                         </thead>
                         <tbody id="outbound-items-container">
@@ -371,16 +369,34 @@
 
     function terbilang(n) {
         const bil = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
-        n = parseInt(n);
+        n = Math.floor(Number(n));
         if (isNaN(n) || n <= 0) return ""; 
         if (n < 12) return bil[n];
         if (n < 20) return terbilang(n - 10) + " belas";
-        if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh " + (bil[n % 10] === "" ? "" : " " + bil[n % 10]);
-        if (n < 200) return "seratus " + (n - 100 === 0 ? "" : terbilang(n - 100));
-        if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus " + (n % 100 === 0 ? "" : " " + terbilang(n % 100));
-        if (n < 2000) return "seribu " + (n - 1000 === 0 ? "" : terbilang(n - 1000));
-        if (n < 1000000) return terbilang(Math.floor(n / 1000)) + " ribu " + (n % 1000 === 0 ? "" : " " + terbilang(n % 1000));
-        if (n < 1000000000) return terbilang(Math.floor(n / 1000000)) + " juta " + (n % 1000000 === 0 ? "" : " " + terbilang(n % 1000000));
+        if (n < 100) {
+            const sisa = n % 10;
+            return terbilang(Math.floor(n / 10)) + " puluh" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 200) {
+            const sisa = n - 100;
+            return "seratus" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 1000) {
+            const sisa = n % 100;
+            return terbilang(Math.floor(n / 100)) + " ratus" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 2000) {
+            const sisa = n - 1000;
+            return "seribu" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 1000000) {
+            const sisa = n % 1000;
+            return terbilang(Math.floor(n / 1000)) + " ribu" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
+        if (n < 1000000000) {
+            const sisa = n % 1000000;
+            return terbilang(Math.floor(n / 1000000)) + " juta" + (sisa > 0 ? " " + terbilang(sisa) : "");
+        }
         return "";
     }
 
@@ -396,21 +412,63 @@
         return s.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     }
 
-    // FUNGSI BARU: Auto-Fill Nomor Seri berdasarkan Qty dan FIFO Gudang
+    // FUNGSI: Penyesuaian Seri Akhir otomatis saat Seri Awal diubah manual
+    function handleManualStartSerialChange(startInput, formatSelf = false) {
+        const serialRow = startInput.closest('.serial-row');
+        const container = startInput.closest('.serial-inputs-container');
+        if (!serialRow || !container) return;
+
+        const idx = container.dataset.index;
+        const qtyInput = document.querySelector(`.data-qty-input[data-index="${idx}"]`);
+        const endInput = serialRow.querySelector('.serial-end-input');
+
+        const startRaw = startInput.value.replace(/\D/g, '');
+        if (formatSelf && startRaw !== '') {
+            startInput.value = formatSeriVisual(startRaw);
+        }
+
+        if (!qtyInput || !endInput) return;
+
+        const totalQty = parseInt(qtyInput.value) || 0;
+        if (totalQty <= 0 || startRaw === '') {
+            if (startRaw === '') endInput.value = '';
+            return;
+        }
+
+        // Hitung total qty dari baris seri lain dalam container yang sama (jika terpecah beberapa rentang)
+        let otherRowsQty = 0;
+        container.querySelectorAll('.serial-row').forEach(row => {
+            if (row !== serialRow) {
+                const oStart = row.querySelector('.serial-start-input')?.value.replace(/\D/g, '') || '';
+                const oEnd = row.querySelector('.serial-end-input')?.value.replace(/\D/g, '') || '';
+                if (oStart !== '' && oEnd !== '') {
+                    const diff = (parseInt(oEnd, 10) - parseInt(oStart, 10)) + 1;
+                    if (diff > 0) otherRowsQty += diff;
+                }
+            }
+        });
+
+        const rowQty = Math.max(1, totalQty - otherRowsQty);
+        const startNum = parseInt(startRaw, 10);
+        const endNum = startNum + rowQty - 1;
+
+        endInput.value = formatSeriVisual(endNum.toString());
+    }
+
+    // FUNGSI: Auto-Fill Nomor Seri berdasarkan Qty dan FIFO Gudang
     function autoFillSerials(idx, qty, stocksStr) {
         const container = document.querySelector(`.serial-inputs-container[data-index="${idx}"]`);
-        if (!container) return; // Abaikan jika baris ini bukan material berseri
+        if (!container) return;
 
         const currentBtn = container.querySelector('.btn-wizard');
         const btnHtml = currentBtn ? currentBtn.outerHTML : '';
 
-        // Jika qty 0 atau dikosongkan, reset form ke 1 baris kosong
         if (qty <= 0) {
             container.innerHTML = `
             <div class="d-flex gap-1 mb-1 serial-row">
                 <input type="text" name="items[${idx}][serials][0][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx">
-                <input type="text" name="items[${idx}][serials][0][start]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
-                <input type="text" name="items[${idx}][serials][0][end]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
+                <input type="text" name="items[${idx}][serials][0][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
+                <input type="text" name="items[${idx}][serials][0][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
                 ${btnHtml}
             </div>`;
             return;
@@ -423,7 +481,7 @@
         let newHtml = '';
         let loopIdx = 0;
 
-        // Looping data stok di gudang, potong sesuai Qty (FIFO)
+        // Looping data stok di gudang (sudah terurut FIFO sesuai Code & Seri terkecil)
         for (let i = 0; i < stocks.length; i++) {
             if (sisa <= 0) break;
             
@@ -443,8 +501,8 @@
             newHtml += `
             <div class="d-flex gap-1 mb-1 serial-row">
                 <input type="text" name="items[${idx}][serials][${loopIdx}][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx" value="${pfx}">
-                <input type="text" name="items[${idx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${sStart}">
-                <input type="text" name="items[${idx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${sEnd}">
+                <input type="text" name="items[${idx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${sStart}">
+                <input type="text" name="items[${idx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${sEnd}">
                 ${appendHtml}
             </div>`;
 
@@ -457,8 +515,8 @@
              newHtml = `
             <div class="d-flex gap-1 mb-1 serial-row">
                 <input type="text" name="items[${idx}][serials][0][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx">
-                <input type="text" name="items[${idx}][serials][0][start]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
-                <input type="text" name="items[${idx}][serials][0][end]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
+                <input type="text" name="items[${idx}][serials][0][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
+                <input type="text" name="items[${idx}][serials][0][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
                 ${btnHtml}
             </div>`;
         }
@@ -506,7 +564,7 @@
         }
     }
 
-    // EVENT: Saat Qty diketik manual
+    // EVENT: Saat Qty diketik manual ATAU Seri Awal diedit manual
     itemsContainer.addEventListener('input', function(e) {
         if (e.target.classList.contains('data-qty-input')) {
             let qty = parseInt(e.target.value) || 0;
@@ -522,23 +580,55 @@
 
             const idx = e.target.dataset.index;
             updateRowValues(idx, qty, e.target);
-
-            // ---> TAMBAHKAN BARIS INI <---
             autoFillSerials(idx, qty, e.target.dataset.stocks);
 
-            // OTOMATISASI: Sinkronkan ke anakan jika ismain diubah
+            // OTOMATISASI LINKED ROW: Sinkronkan ke baris anak yang masih terhubung (data-jmlxinduk="1")
             const isMain = e.target.dataset.ismain;
             if (isMain == "1" || isMain === 1) {
                 const selector = '.data-qty-input[data-jmlxinduk="1"]';
                 document.querySelectorAll(selector).forEach(childInput => {
                     if (childInput !== e.target) {
-                        childInput.value = qty;
-                        updateRowValues(childInput.dataset.index, qty, childInput);
-
-                        // ---> TAMBAHKAN BARIS INI JUGA UNTUK ANAKAN <---
-                        autoFillSerials(childInput.dataset.index, qty, childInput.dataset.stocks);
+                        let childQty = qty;
+                        if (!allowMinusStock) {
+                            const childMax = parseInt(childInput.getAttribute('max')) || 0;
+                            if (childQty > childMax) {
+                                childQty = childMax;
+                            }
+                        }
+                        childInput.value = childQty;
+                        updateRowValues(childInput.dataset.index, childQty, childInput);
+                        autoFillSerials(childInput.dataset.index, childQty, childInput.dataset.stocks);
                     }
                 });
+            }
+        }
+
+        // Penyesuaian otomatis Seri Akhir saat Seri Awal diubah manual
+        if (e.target.classList.contains('serial-start-input')) {
+            handleManualStartSerialChange(e.target, false);
+        }
+    });
+
+    // EVENT: Klik tombol Unlink pada baris anak
+    itemsContainer.addEventListener('click', function(e) {
+        if (e.target.classList.contains('btn-unlink-qty') || e.target.closest('.btn-unlink-qty')) {
+            e.preventDefault();
+            const btn = e.target.classList.contains('btn-unlink-qty') ? e.target : e.target.closest('.btn-unlink-qty');
+            const targetId = btn.dataset.target;
+            const inputEl = document.getElementById(targetId);
+
+            if (inputEl) {
+                inputEl.removeAttribute('readonly');
+                inputEl.removeAttribute('tabindex');
+                inputEl.dataset.jmlxinduk = "0";
+                inputEl.classList.add('border-success', 'text-success');
+                inputEl.classList.remove('text-danger');
+                btn.remove();
+
+                if (!inputEl.disabled) {
+                    inputEl.focus();
+                    inputEl.select();
+                }
             }
         }
     });
@@ -574,14 +664,22 @@
                         
                         const readonlyAttr = (isJmlxVal == 1) ? 'readonly tabindex="-1"' : '';
                         
+                        let unlinkBtnHtml = '';
+                        if (isJmlxVal == 1) {
+                            unlinkBtnHtml = `
+                            <button type="button" class="btn btn-sm btn-link text-warning p-0 ms-1 btn-unlink-qty" title="Lepas Kuncian Induk" data-target="target_${gIndex}">
+                                <i class="fa-solid fa-link-slash"></i>
+                            </button>`;
+                        }
+
                         let serialInputHtml = '';
                         if (mat.pakai_seri == 1 && !(isParent && hasChildren)) {
                             serialInputHtml = `
                                 <div class="mt-2 serial-inputs-container" data-index="${gIndex}" data-pakaiseri="1">
                                     <div class="d-flex gap-1 mb-1 serial-row">
                                         <input type="text" name="items[${gIndex}][serials][0][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx">
-                                        <input type="text" name="items[${gIndex}][serials][0][start]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
-                                        <input type="text" name="items[${gIndex}][serials][0][end]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
+                                        <input type="text" name="items[${gIndex}][serials][0][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
+                                        <input type="text" name="items[${gIndex}][serials][0][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
                                         <button type="button" class="btn btn-sm btn-outline-primary btn-wizard px-2 shadow-sm" data-index="${gIndex}" data-matname="${mat.name}" data-stocks="${stocksDataString}" title="Pilih dari Stok Gudang">
                                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                                         </button>
@@ -622,7 +720,10 @@
                             html += `
                             <td class="text-center align-middle">${stockBadge}</td>
                             <td class="align-middle">
-                                <input type="number" name="items[${gIndex}][target_qty]" class="form-control form-control-sm text-center fw-bold text-danger data-qty-input" data-index="${gIndex}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" data-isharga="${isHargaVal}" data-stocks="${stocksDataString}" ${qtyInputAttrs} ${readonlyAttr}>
+                                <div class="d-flex justify-content-center align-items-center">
+                                    <input type="number" name="items[${gIndex}][target_qty]" id="target_${gIndex}" class="form-control form-control-sm text-center fw-bold text-danger data-qty-input" style="max-width: 85px;" data-index="${gIndex}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" data-isharga="${isHargaVal}" data-stocks="${stocksDataString}" ${qtyInputAttrs} ${readonlyAttr}>
+                                    ${unlinkBtnHtml}
+                                </div>
                             </td>
                             <td class="align-middle">
                                 <span id="letter-span-${gIndex}" class="text-letter-span">-</span>
@@ -659,11 +760,27 @@
                     });
 
                     // RESTORE DATA KUANTITAS (QTY) LAMA
+                    const mainInput = document.querySelector('.data-qty-input[data-ismain="1"]');
+                    const mainSavedVal = mainInput ? (savedTargetData[mainInput.closest('tr').querySelector('input[name*="[material_id]"]').value] ?? null) : null;
+
                     document.querySelectorAll('.data-qty-input').forEach(input => {
                         const matId = input.closest('tr').querySelector('input[name*="[material_id]"]').value;
-                        if (savedTargetData[matId]) {
+                        const hasSaved = Object.prototype.hasOwnProperty.call(savedTargetData, matId);
+                        const savedVal = hasSaved ? savedTargetData[matId] : 0;
+
+                        // Jika baris anak sebelumnya di-unlink (nilainya berbeda dari induk), otomatis lepas kuncian saat edit
+                        if (input.dataset.jmlxinduk == "1" && mainSavedVal !== null && Number(savedVal) !== Number(mainSavedVal)) {
+                            const unlinkBtn = input.closest('td')?.querySelector('.btn-unlink-qty');
+                            if (unlinkBtn) unlinkBtn.click();
+                        }
+
+                        if (hasSaved && savedTargetData[matId] > 0) {
                             input.value = savedTargetData[matId];
                             input.dispatchEvent(new Event('input'));
+                        } else if (input.dataset.jmlxinduk == "0" && Object.keys(savedTargetData).length > 0) {
+                            input.value = '';
+                            updateRowValues(input.dataset.index, 0, input);
+                            autoFillSerials(input.dataset.index, 0, input.dataset.stocks);
                         }
                     });
 
@@ -686,8 +803,8 @@
                                 newHtml += `
                                 <div class="d-flex gap-1 mb-1 serial-row">
                                     <input type="text" name="items[${cIdx}][serials][${loopIdx}][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx" value="${ser.prefix || ''}">
-                                    <input type="text" name="items[${cIdx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${startFormatted}">
-                                    <input type="text" name="items[${cIdx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${endFormatted}">
+                                    <input type="text" name="items[${cIdx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${startFormatted}">
+                                    <input type="text" name="items[${cIdx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${endFormatted}">
                                     ${appendHtml}
                                 </div>`;
                             });
@@ -737,7 +854,6 @@
             tbody.innerHTML = '';
 
             if(stocks.length === 0) {
-                // Modifikasi pesan wizard jika allow_minus aktif
                 if (allowMinusStock) {
                     tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-4">Gudang kosong. Silakan <strong>ketik manual Seri Awal dan Seri Akhir</strong> di kolom tabel depan untuk mencatat stok minus.</td></tr>`;
                 } else {
@@ -916,8 +1032,8 @@
                 newHtml += `
                 <div class="d-flex gap-1 mb-1 serial-row">
                     <input type="text" name="items[${originalIdx}][serials][${loopIdx}][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx" value="${ser.prefix}">
-                    <input type="text" name="items[${originalIdx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${ser.start}">
-                    <input type="text" name="items[${originalIdx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${ser.end}">
+                    <input type="text" name="items[${originalIdx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${ser.start}">
+                    <input type="text" name="items[${originalIdx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${ser.end}">
                     ${appendHtml}
                 </div>`;
             });
@@ -930,7 +1046,11 @@
 
     document.addEventListener('focusout', function(e) {
         if(e.target.classList.contains('format-seri')) {
-            if(e.target.value) { e.target.value = formatSeriVisual(e.target.value); }
+            if (e.target.classList.contains('serial-start-input')) {
+                handleManualStartSerialChange(e.target, true);
+            } else if (e.target.value) {
+                e.target.value = formatSeriVisual(e.target.value);
+            }
         }
     });
 

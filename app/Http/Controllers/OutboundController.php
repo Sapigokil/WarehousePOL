@@ -68,7 +68,6 @@ class OutboundController extends Controller
         $totalInDetail = \App\Models\InDetail::where('material_id', $mat->id)->sum('target_qty');
         
         // Hanya hitung dokumen SPPM Outbound yang sudah 'completed'
-        // Jika Draft juga memotong stok, hapus klausa whereHas ini.
         $totalOutDetail = \App\Models\OutDetail::where('material_id', $mat->id)
             ->whereHas('outSppm', function($q) {
                 $q->where('status', 'completed');
@@ -90,34 +89,40 @@ class OutboundController extends Controller
                         $q->where('status', 'completed');
                     })->get();
 
-                // Dapatkan semua prefix unik (termasuk null / string kosong)
-                $prefixes = $inStocks->pluck('serial_prefix')
-                            ->merge($outStocks->pluck('prefix'))
+                $normalizePrefix = function ($val) {
+                    if (is_null($val)) return null;
+                    $trimmed = strtoupper(trim((string) $val));
+                    return $trimmed !== '' ? $trimmed : null;
+                };
+
+                // Dapatkan semua prefix unik (null dianggap tanpa code)
+                $prefixes = $inStocks->pluck('serial_prefix')->map($normalizePrefix)
+                            ->merge($outStocks->pluck('prefix')->map($normalizePrefix))
                             ->unique();
                 
-                foreach($prefixes as $prefix) {
-                    $inForPrefix = $inStocks->filter(function($i) use ($prefix) {
-                        return $i->serial_prefix === $prefix;
+                foreach ($prefixes as $prefix) {
+                    $inForPrefix = $inStocks->filter(function ($i) use ($prefix, $normalizePrefix) {
+                        return $normalizePrefix($i->serial_prefix) === $prefix;
                     });
                     
-                    $outForPrefix = $outStocks->filter(function($o) use ($prefix) {
-                        return $o->prefix === $prefix;
-                    })->map(function($o) {
+                    $outForPrefix = $outStocks->filter(function ($o) use ($prefix, $normalizePrefix) {
+                        return $normalizePrefix($o->prefix) === $prefix;
+                    })->map(function ($o) {
                         return ['start' => $o->seri_awal, 'end' => $o->seri_akhir];
                     })->toArray();
                     
-                    foreach($inForPrefix as $in) {
+                    foreach ($inForPrefix as $in) {
                         // Lewati jika tidak ada rentang seri
                         if (is_null($in->serial_start) || is_null($in->serial_end)) continue;
 
                         $availRanges = [['start' => $in->serial_start, 'end' => $in->serial_end]];
                         
-                        foreach($outForPrefix as $out) {
+                        foreach ($outForPrefix as $out) {
                             if (is_null($out['start']) || is_null($out['end'])) continue;
                             $availRanges = $this->subtractRanges($availRanges, $out);
                         }
                         
-                        foreach($availRanges as $r) {
+                        foreach ($availRanges as $r) {
                             if ($r['start'] <= $r['end']) {
                                 $fifoQueue[] = [
                                     'id'         => $in->id,
@@ -144,8 +149,32 @@ class OutboundController extends Controller
             }
         }
 
-        // Urutkan FIFO berdasarkan urutan penerimaan (ID)
-        usort($fifoQueue, function($a, $b) {
+        // Urutkan FIFO berdasarkan aturan Code (Prefix) dan Seri Terkecil:
+        // 1. Jika ada campuran bercode & tidak bercode -> dahulukan yang bercode.
+        // 2. Jika sama-sama bercode -> dahulukan Code terkecil (I sebelum J), lalu seri terkecil.
+        // 3. Jika sama-sama tidak bercode -> dahulukan seri terkecil.
+        usort($fifoQueue, function ($a, $b) {
+            $codeA = strtoupper(trim((string) ($a['prefix'] ?? '')));
+            $codeB = strtoupper(trim((string) ($b['prefix'] ?? '')));
+
+            $hasCodeA = ($codeA !== '');
+            $hasCodeB = ($codeB !== '');
+
+            if ($hasCodeA !== $hasCodeB) {
+                return $hasCodeA ? -1 : 1;
+            }
+
+            if ($hasCodeA && $hasCodeB && $codeA !== $codeB) {
+                return strnatcasecmp($codeA, $codeB);
+            }
+
+            $seriA = $a['seri_awal'] ?? PHP_INT_MAX;
+            $seriB = $b['seri_awal'] ?? PHP_INT_MAX;
+
+            if ($seriA !== $seriB) {
+                return $seriA <=> $seriB;
+            }
+
             return $a['id'] <=> $b['id'];
         });
 
@@ -343,7 +372,7 @@ class OutboundController extends Controller
                         if ($sAw !== '' && $sAk !== '') {
                             $sqty = ((int)$sAk - (int)$sAw) + 1;
                             $seriesList[] = [
-                                'prefix' => $pfx, 
+                                'prefix' => $pfx !== '' ? $pfx : null, 
                                 'awal'   => (int)$sAw, 
                                 'akhir'  => (int)$sAk, 
                                 'qty'    => $sqty
@@ -437,11 +466,6 @@ class OutboundController extends Controller
         ]);
 
         $sppm = OutSppm::with('details.material', 'logs.outStocks')->findOrFail($id);
-
-        if ($sppm->status === 'completed' && $request->input('action_type') === 'completed') {
-            // Bypass pelarangan jika memang status lama dan baru adalah completed
-            // Dokumen final sekarang bisa diedit, stok lama dibebaskan, lalu dicek ulang.
-        }
 
         $allowMinusStock = \App\Models\Setting::where('key', 'allow_minus_stock')->value('value') == '1';
         $destination = Destination::find($request->destination_id);
@@ -547,7 +571,7 @@ class OutboundController extends Controller
                         if ($sAw !== '' && $sAk !== '') {
                             $sqty = ((int)$sAk - (int)$sAw) + 1;
                             $seriesList[] = [
-                                'prefix' => $pfx, 
+                                'prefix' => $pfx !== '' ? $pfx : null, 
                                 'awal'   => (int)$sAw, 
                                 'akhir'  => (int)$sAk, 
                                 'qty'    => $sqty
@@ -630,7 +654,7 @@ class OutboundController extends Controller
 
     public function edit($id)
     {
-        $outbound = OutSppm::with('details')->findOrFail($id);
+        $outbound = OutSppm::with(['details.material', 'logs.outStocks'])->findOrFail($id);
         
         $categories = MaterialCategory::orderBy('nomor_urut', 'asc')->get();
         $destinations = Destination::orderBy('nomor_urut', 'asc')->get();
@@ -645,7 +669,7 @@ class OutboundController extends Controller
 
     public function show($id)
     {
-        $outbound = OutSppm::with('details')->findOrFail($id);
+        $outbound = OutSppm::with(['details.material', 'logs.outStocks'])->findOrFail($id);
         
         $categories = MaterialCategory::orderBy('nomor_urut', 'asc')->get();
         $destinations = Destination::orderBy('nomor_urut', 'asc')->get();
