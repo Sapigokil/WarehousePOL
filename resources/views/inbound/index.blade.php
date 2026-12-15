@@ -82,6 +82,18 @@
     /* Baris Induk Spesial */
     .row-parent-header { background-color: #f8fafc; }
 
+    /* Multi-Serial Pill List */
+    .serial-range-pill {
+        display: block;
+        font-size: 0.65rem;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 4px;
+        padding: 2px 5px;
+        margin-top: 2px;
+        color: #475569;
+    }
+
     /* Checkbox Styling */
     .form-check-input { cursor: pointer; }
 </style>
@@ -252,6 +264,34 @@
                         $p = $prefix ? "<span class='text-primary fw-bold me-1'>{$prefix}</span>" : '';
                         return "{$p}<span class='fw-bold'>{$s_formatted}</span> s/d <span class='fw-bold'>{$e_formatted}</span>";
                     };
+
+                    // Helper ekstraksi multi-rentang seri SPPM per item
+                    $getSppmSerialRanges = function($sppmModel, $detailModel) {
+                        $firstLog = $sppmModel->logs->where('batch_number', 1)->first();
+                        $b1Stocks = $firstLog
+                            ? $firstLog->stocks->where('material_id', $detailModel->material_id)
+                                ->filter(fn($st) => !is_null($st->serial_start) || !is_null($st->serial_end))
+                                ->values()
+                            : collect();
+
+                        if ($b1Stocks->count() > 0) {
+                            return $b1Stocks->map(fn($st) => [
+                                'prefix' => $st->serial_prefix,
+                                'start'  => $st->serial_start,
+                                'end'    => $st->serial_end,
+                            ])->toArray();
+                        }
+
+                        if (!is_null($detailModel->sppm_serial_start) || !is_null($detailModel->sppm_serial_end)) {
+                            return [[
+                                'prefix' => $detailModel->sppm_serial_prefix,
+                                'start'  => $detailModel->sppm_serial_start,
+                                'end'    => $detailModel->sppm_serial_end,
+                            ]];
+                        }
+
+                        return [];
+                    };
                 @endphp
 
                 @forelse($sppms as $sppm)
@@ -326,7 +366,7 @@
                 </tr>
 
                 <tr class="border-0">
-                    <td colspan="{{ auth()->user()->can('Inbound Delete') ? 7 : 6 }}" class="p-0 border-0">
+                    <td colspan="{{ auth()->user()->can('Inbound Delete') ? 8 : 7 }}" class="p-0 border-0">
                         <div class="collapse" id="collapseSppm{{ $sppm->id }}">
                             <div class="nested-table-container px-4 py-3">
                                 <div class="d-flex justify-content-between align-items-end mb-2">
@@ -402,16 +442,23 @@
                                                         @foreach($sortedChildren as $childDetail)
                                                             @php
                                                                 $totalMasukChild = 0;
+                                                                $childSppmRanges = ($childDetail->material->pakai_seri == 1)
+                                                                    ? $getSppmSerialRanges($sppm, $childDetail)
+                                                                    : [];
                                                             @endphp
                                                             <tr>
                                                                 <td class="fw-semibold">
                                                                     <span style="margin-left: 1.5rem;"><i class="fa-solid fa-turn-up fa-rotate-90 text-muted me-2 opacity-50"></i></span>
                                                                     <span class="d-inline-block">{{ $childDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $childDetail->material->satuan ?? '-' }})</span></span>
                                                                     
-                                                                    @if($childDetail->material->pakai_seri == 1 && ($childDetail->sppm_serial_start || $childDetail->sppm_serial_end))
-                                                                        <small class="text-muted d-block mt-1" style="margin-left: 2.5rem; font-size: 0.7rem;">
-                                                                            <i class="fa-solid fa-tags me-1 opacity-75"></i>Seri: {!! $formatSeri($childDetail->sppm_serial_prefix, $childDetail->sppm_serial_start, $childDetail->sppm_serial_end) !!}
-                                                                        </small>
+                                                                    @if(count($childSppmRanges) > 0)
+                                                                        <div class="mt-1" style="margin-left: 2.5rem;">
+                                                                            @foreach($childSppmRanges as $rIdx => $rng)
+                                                                                <small class="text-muted d-block" style="font-size: 0.7rem;">
+                                                                                    <i class="fa-solid fa-tags me-1 opacity-75"></i>{{ count($childSppmRanges) > 1 ? 'Seri #' . ($rIdx + 1) . ':' : 'Seri:' }} {!! $formatSeri($rng['prefix'], $rng['start'], $rng['end']) !!}
+                                                                                </small>
+                                                                            @endforeach
+                                                                        </div>
                                                                     @endif
                                                                 </td>
                                                                 
@@ -421,16 +468,21 @@
                                                                 
                                                                 @foreach($sppm->logs as $log)
                                                                     @php
-                                                                        $stock = $log->stocks->where('material_id', $childDetail->material_id)->first();
-                                                                        $qty = $stock ? $stock->qty_received : 0;
+                                                                        $logStocks = $log->stocks->where('material_id', $childDetail->material_id);
+                                                                        $qty = $logStocks->sum('qty_received');
                                                                         $totalMasukChild += $qty;
+                                                                        $serialStocks = $logStocks->filter(fn($st) => !is_null($st->serial_start) || !is_null($st->serial_end));
                                                                     @endphp
                                                                     <td class="text-center border-start text-muted align-middle">
                                                                         <span class="d-block {{ $qty > 0 ? 'fw-bold text-dark' : '' }}">{{ $qty > 0 ? number_format($qty, 0, ',', '.') : '-' }}</span>
-                                                                        @if($stock && ($stock->serial_start || $stock->serial_end))
-                                                                            <small class="text-muted d-block mt-1" style="font-size: 0.65rem; background:#f8fafc; border-radius:4px; padding:2px;">
-                                                                                {!! $formatSeri($stock->serial_prefix, $stock->serial_start, $stock->serial_end) !!}
-                                                                            </small>
+                                                                        @if($serialStocks->count() > 0)
+                                                                            <div class="mt-1">
+                                                                                @foreach($serialStocks as $st)
+                                                                                    <span class="serial-range-pill">
+                                                                                        {!! $formatSeri($st->serial_prefix, $st->serial_start, $st->serial_end) !!}
+                                                                                    </span>
+                                                                                @endforeach
+                                                                            </div>
                                                                         @endif
                                                                     </td>
                                                                 @endforeach
@@ -454,15 +506,24 @@
 
                                                 @else
                                                     {{-- BARIS STANDALONE (PARENT YANG TIDAK PUNYA ANAK DI MASTER) --}}
+                                                    @php
+                                                        $parentSppmRanges = ($parentDetail->material->pakai_seri == 1)
+                                                            ? $getSppmSerialRanges($sppm, $parentDetail)
+                                                            : [];
+                                                    @endphp
                                                     <tr>
                                                         <td class="fw-semibold">
                                                             <i class="fa-solid fa-cube text-muted me-2 opacity-25"></i>
                                                             <span class="d-inline-block">{{ $parentDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $parentDetail->material->satuan ?? '-' }})</span></span>
                                                             
-                                                            @if($parentDetail->material->pakai_seri == 1 && ($parentDetail->sppm_serial_start || $parentDetail->sppm_serial_end))
-                                                                <small class="text-muted d-block mt-1" style="margin-left: 1.5rem; font-size: 0.7rem;">
-                                                                    <i class="fa-solid fa-tags me-1 opacity-75"></i>Seri: {!! $formatSeri($parentDetail->sppm_serial_prefix, $parentDetail->sppm_serial_start, $parentDetail->sppm_serial_end) !!}
-                                                                </small>
+                                                            @if(count($parentSppmRanges) > 0)
+                                                                <div class="mt-1" style="margin-left: 1.5rem;">
+                                                                    @foreach($parentSppmRanges as $rIdx => $rng)
+                                                                        <small class="text-muted d-block" style="font-size: 0.7rem;">
+                                                                            <i class="fa-solid fa-tags me-1 opacity-75"></i>{{ count($parentSppmRanges) > 1 ? 'Seri #' . ($rIdx + 1) . ':' : 'Seri:' }} {!! $formatSeri($rng['prefix'], $rng['start'], $rng['end']) !!}
+                                                                        </small>
+                                                                    @endforeach
+                                                                </div>
                                                             @endif
                                                         </td>
                                                         
@@ -472,16 +533,21 @@
                                                         
                                                         @foreach($sppm->logs as $log)
                                                             @php
-                                                                $stock = $log->stocks->where('material_id', $parentDetail->material_id)->first();
-                                                                $qty = $stock ? $stock->qty_received : 0;
+                                                                $logStocks = $log->stocks->where('material_id', $parentDetail->material_id);
+                                                                $qty = $logStocks->sum('qty_received');
                                                                 $totalMasuk += $qty;
+                                                                $serialStocks = $logStocks->filter(fn($st) => !is_null($st->serial_start) || !is_null($st->serial_end));
                                                             @endphp
                                                             <td class="text-center border-start text-muted align-middle">
                                                                 <span class="d-block {{ $qty > 0 ? 'fw-bold text-dark' : '' }}">{{ $qty > 0 ? number_format($qty, 0, ',', '.') : '-' }}</span>
-                                                                @if($stock && ($stock->serial_start || $stock->serial_end))
-                                                                    <small class="text-muted d-block mt-1" style="font-size: 0.65rem; background:#f8fafc; border-radius:4px; padding:2px;">
-                                                                        {!! $formatSeri($stock->serial_prefix, $stock->serial_start, $stock->serial_end) !!}
-                                                                    </small>
+                                                                @if($serialStocks->count() > 0)
+                                                                    <div class="mt-1">
+                                                                        @foreach($serialStocks as $st)
+                                                                            <span class="serial-range-pill">
+                                                                                {!! $formatSeri($st->serial_prefix, $st->serial_start, $st->serial_end) !!}
+                                                                            </span>
+                                                                        @endforeach
+                                                                    </div>
                                                                 @endif
                                                             </td>
                                                         @endforeach
@@ -511,7 +577,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="{{ auth()->user()->can('Inbound Delete') ? 7 : 6 }}" class="text-center py-5 text-muted bg-white">
+                    <td colspan="{{ auth()->user()->can('Inbound Delete') ? 8 : 7 }}" class="text-center py-5 text-muted bg-white">
                         <i class="fa-solid fa-file-circle-xmark fs-2 mb-2 opacity-25"></i>
                         <p class="mb-0 small">Belum ada dokumen yang diregistrasikan.</p>
                     </td>
