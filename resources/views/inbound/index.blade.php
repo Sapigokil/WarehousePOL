@@ -67,7 +67,7 @@
     /* Frame Spesifik Tabel agar Scroll Horizontal & Vertikal Selalu di Dalam Layar */
     .table-frame {
         width: 100%;
-        max-height: calc(100vh - 410px);
+        max-height: calc(100vh - 395px);
         min-height: 220px;
         overflow: auto;
         background-color: #ffffff;
@@ -154,6 +154,54 @@
 
     /* Checkbox Styling */
     .form-check-input { cursor: pointer; }
+
+    /* Pagination Rapi & Kompak */
+    .pagination-footer-bar {
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 8px 14px;
+        margin-top: 10px;
+    }
+    .pagination-clean p.small.text-muted {
+        display: none !important;
+    }
+    .pagination-clean nav {
+        margin: 0 !important;
+    }
+    .pagination-clean .pagination {
+        margin-bottom: 0 !important;
+        gap: 4px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+    .pagination-clean .page-item .page-link {
+        border-radius: 6px !important;
+        padding: 0.28rem 0.62rem;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #475569;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        box-shadow: none !important;
+        transition: all 0.15s ease;
+    }
+    .pagination-clean .page-item .page-link:hover {
+        background-color: #e2e8f0;
+        color: #1e293b;
+        border-color: #cbd5e1;
+    }
+    .pagination-clean .page-item.active .page-link {
+        background-color: #1e293b;
+        border-color: #1e293b;
+        color: #ffffff;
+    }
+    .pagination-clean .page-item.disabled .page-link {
+        background-color: #f8fafc;
+        color: #94a3b8;
+        border-color: #f1f5f9;
+        opacity: 0.7;
+    }
 </style>
 @endpush
 
@@ -653,29 +701,30 @@
         </div>
     </div>
 
-    <!-- Area Action Bar Massal -->
-    <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2" id="inboundFooterBar">
-        <div id="massActionArea" class="d-none">
-            @can('Inbound Delete')
-            <button type="button" class="btn btn-danger fw-bold shadow-sm" onclick="confirmMassDelete()">
-                <i class="fa-solid fa-trash-can me-1"></i> Hapus <span id="selectedCount">0</span> Data Terpilih
-            </button>
-            @endcan
-        </div>
-        <div class="ms-auto text-end">
-            <div class="text-muted small mb-1">
+    <!-- Area Action Bar Massal & Pagination -->
+    <div class="pagination-footer-bar shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2" id="inboundFooterBar">
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <div id="massActionArea" class="d-none">
+                @can('Inbound Delete')
+                <button type="button" class="btn btn-sm btn-danger fw-bold shadow-sm px-3" onclick="confirmMassDelete()">
+                    <i class="fa-solid fa-trash-can me-1"></i> Hapus <span id="selectedCount">0</span> Terpilih
+                </button>
+                @endcan
+            </div>
+            <div class="text-muted" style="font-size: 0.8rem;">
                 @if($limit === 'all')
-                    Menampilkan seluruh <strong>{{ $sppms->total() }}</strong> dokumen
+                    Menampilkan seluruh <strong class="text-dark">{{ $sppms->total() }}</strong> dokumen
                 @else
-                    Menampilkan <strong>{{ $sppms->firstItem() ?? 0 }}</strong> sampai <strong>{{ $sppms->lastItem() ?? 0 }}</strong> dari <strong>{{ $sppms->total() }}</strong> dokumen
-                @endif
-            </div>
-            <div>
-                @if($limit !== 'all')
-                    {{ $sppms->links('pagination::bootstrap-5') }}
+                    Menampilkan <strong class="text-dark">{{ $sppms->firstItem() ?? 0 }}–{{ $sppms->lastItem() ?? 0 }}</strong> dari <strong class="text-dark">{{ $sppms->total() }}</strong> dokumen
                 @endif
             </div>
         </div>
+
+        @if($limit !== 'all' && $sppms->hasPages())
+        <div class="pagination-clean ms-auto">
+            {{ $sppms->onEachSide(1)->links('pagination::bootstrap-5') }}
+        </div>
+        @endif
     </div>
 </form>
 
@@ -792,6 +841,7 @@
             if(checkAll) {
                 checkAll.checked = (checkedCount > 0 && checkedCount === itemCheckboxes.length);
             }
+            adjustFrameLayout();
         }
 
         // Event: Ketika master checkbox di-klik
@@ -819,7 +869,7 @@
 
             // 1. Sesuaikan tinggi frame agar ujung bawahnya + pagination tidak melewati layar
             const rectTop = tableFrame.getBoundingClientRect().top;
-            const footerHeight = footerBar ? footerBar.offsetHeight + 28 : 85;
+            const footerHeight = footerBar ? footerBar.offsetHeight + 24 : 70;
             const availableHeight = window.innerHeight - rectTop - footerHeight;
             tableFrame.style.maxHeight = Math.max(220, availableHeight) + "px";
 
