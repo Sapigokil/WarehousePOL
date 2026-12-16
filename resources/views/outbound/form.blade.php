@@ -76,9 +76,10 @@
                         foreach($log->outStocks->where('material_id', $det->material_id) as $st) {
                             if($st->seri_awal !== null) {
                                 $serialArr[] = [
-                                    'prefix' => $st->prefix,
-                                    'start'  => $st->seri_awal,
-                                    'end'    => $st->seri_akhir
+                                    'in_stock_id' => $st->in_stock_id,
+                                    'prefix'      => $st->prefix,
+                                    'start'       => $st->seri_awal,
+                                    'end'         => $st->seri_akhir
                                 ];
                             }
                         }
@@ -332,6 +333,7 @@
                         <span class="text-muted small">Materiil:</span>
                         <strong id="wizard-mat-name" class="d-block text-dark"></strong>
                         <span id="wizard-pair-note" class="badge bg-info bg-opacity-10 text-info border border-info mt-1 d-none" style="font-size: 0.7rem;">1 Pasang = 2 Nomor Seri</span>
+                        <span id="wizard-double-note" class="badge bg-warning bg-opacity-10 text-dark border border-warning mt-1 d-none" style="font-size: 0.7rem;"><i class="fa-solid fa-layer-group me-1"></i>Seri Reset / Multi-Batch SPPM</span>
                     </div>
                     <div class="text-end"><span class="text-muted small">Target Qty Keluar:</span> <strong id="wizard-target-qty" class="d-block text-danger fs-5">0</strong></div>
                 </div>
@@ -340,7 +342,7 @@
                         <thead class="bg-light text-center">
                             <tr>
                                 <th width="5%">Pilih</th>
-                                <th width="45%">Rentang Seri Tersedia di Gudang</th>
+                                <th width="45%">Rentang Seri &amp; Sumber SPPM Masuk</th>
                                 <th width="20%">Sisa Stok</th>
                                 <th width="30%">Qty Diambil</th>
                             </tr>
@@ -485,7 +487,7 @@
         endInput.value = formatSeriVisual(endNum.toString());
     }
 
-    // FUNGSI: Auto-Fill Nomor Seri berdasarkan Qty dan FIFO Gudang (mendukung PASANG 1:2)
+    // FUNGSI: Auto-Fill Nomor Seri berdasarkan Qty dan FIFO Gudang (mendukung PASANG 1:2 & in_stock_id)
     function autoFillSerials(idx, qty, stocksStr) {
         const container = document.querySelector(`.serial-inputs-container[data-index="${idx}"]`);
         if (!container) return;
@@ -497,6 +499,7 @@
         if (qty <= 0) {
             container.innerHTML = `
             <div class="d-flex gap-1 mb-1 serial-row">
+                <input type="hidden" name="items[${idx}][serials][0][in_stock_id]" class="serial-instock-input" value="">
                 <input type="text" name="items[${idx}][serials][0][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx">
                 <input type="text" name="items[${idx}][serials][0][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
                 <input type="text" name="items[${idx}][serials][0][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
@@ -512,7 +515,7 @@
         let newHtml = '';
         let loopIdx = 0;
 
-        // Looping data stok di gudang (sudah terurut FIFO sesuai Code & Seri terkecil)
+        // Looping data stok di gudang (sudah terurut FIFO)
         for (let i = 0; i < stocks.length; i++) {
             if (sisaUnit <= 0) break;
             
@@ -524,6 +527,7 @@
             let startNum = batch.seri_awal ? parseInt(batch.seri_awal.toString().replace(/\D/g, '')) : null;
             let endNum = startNum !== null ? startNum + ambilSeri - 1 : null;
 
+            let inStockId = batch.in_stock_id || batch.id || '';
             let pfx = batch.prefix || '';
             let sStart = startNum !== null ? formatSeriVisual(startNum) : '';
             let sEnd = endNum !== null ? formatSeriVisual(endNum) : '';
@@ -532,6 +536,7 @@
 
             newHtml += `
             <div class="d-flex gap-1 mb-1 serial-row">
+                <input type="hidden" name="items[${idx}][serials][${loopIdx}][in_stock_id]" class="serial-instock-input" value="${inStockId}">
                 <input type="text" name="items[${idx}][serials][${loopIdx}][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx" value="${pfx}">
                 <input type="text" name="items[${idx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${sStart}">
                 <input type="text" name="items[${idx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${sEnd}">
@@ -546,6 +551,7 @@
         if (newHtml === '') {
              newHtml = `
             <div class="d-flex gap-1 mb-1 serial-row">
+                <input type="hidden" name="items[${idx}][serials][0][in_stock_id]" class="serial-instock-input" value="">
                 <input type="text" name="items[${idx}][serials][0][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx">
                 <input type="text" name="items[${idx}][serials][0][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
                 <input type="text" name="items[${idx}][serials][0][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
@@ -687,6 +693,7 @@
                         const hasCode = (mat.code && mat.code !== '' && mat.code !== '-');
                         const isPasang = String(mat.satuan || '').trim().toUpperCase() === 'PASANG';
                         const multiplier = isPasang ? 2 : 1;
+                        const allowDouble = (mat.allow_double_serial == 1) ? 1 : 0;
                         let codeHtml = hasCode ? `<div class="text-muted fw-bold mt-0.5" style="font-size: ${isParent ? '0.8rem' : '0.7rem'};">KODE : ${mat.code}</div>` : '';
                         
                         let stocksData = mat.stocks || mat.fifo_queue || [];
@@ -710,15 +717,20 @@
                             ? `<span class="badge bg-info bg-opacity-10 text-info border border-info ms-1" style="font-size:0.58rem;">2 Seri / Pasang</span>`
                             : '';
 
+                        let doubleBadgeHtml = (mat.pakai_seri == 1 && allowDouble === 1 && !(isParent && hasChildren))
+                            ? `<span class="badge bg-warning bg-opacity-10 text-dark border border-warning ms-1" style="font-size:0.58rem;" title="Nomor seri dapat berulang antar SPPM masuk">Seri Reset</span>`
+                            : '';
+
                         let serialInputHtml = '';
                         if (mat.pakai_seri == 1 && !(isParent && hasChildren)) {
                             serialInputHtml = `
                                 <div class="mt-2 serial-inputs-container" data-index="${gIndex}" data-pakaiseri="1" data-multiplier="${multiplier}">
                                     <div class="d-flex gap-1 mb-1 serial-row">
+                                        <input type="hidden" name="items[${gIndex}][serials][0][in_stock_id]" class="serial-instock-input" value="">
                                         <input type="text" name="items[${gIndex}][serials][0][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx">
                                         <input type="text" name="items[${gIndex}][serials][0][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
                                         <input type="text" name="items[${gIndex}][serials][0][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
-                                        <button type="button" class="btn btn-sm btn-outline-primary btn-wizard px-2 shadow-sm" data-index="${gIndex}" data-matname="${mat.name}" data-multiplier="${multiplier}" data-stocks="${stocksDataString}" title="Pilih dari Stok Gudang">
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-wizard px-2 shadow-sm" data-index="${gIndex}" data-matname="${mat.name}" data-multiplier="${multiplier}" data-allowdouble="${allowDouble}" data-stocks="${stocksDataString}" title="Pilih dari Stok Gudang">
                                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                                         </button>
                                     </div>
@@ -747,7 +759,7 @@
                             <td>
                                 ${!isParent ? '<i class="fa-solid fa-turn-up fa-rotate-90 text-muted me-1 opacity-50"></i>' : ''}
                                 <span class="text-dark d-inline-block ${isParent ? 'fw-bold' : 'fw-semibold'}" style="font-size: ${isParent ? '0.9rem' : '0.8rem'};">${mat.name}</span>
-                                ${pairBadgeHtml}
+                                ${pairBadgeHtml}${doubleBadgeHtml}
                                 ${codeHtml}
                                 ${serialInputHtml}
                             </td>
@@ -838,9 +850,11 @@
                                 const appendHtml = (loopIdx === 0 && btnHtml) ? btnHtml : '<div style="width:31px;"></div>'; 
                                 const startFormatted = ser.start ? formatSeriVisual(ser.start.toString()) : '';
                                 const endFormatted = ser.end ? formatSeriVisual(ser.end.toString()) : '';
+                                const inStockId = ser.in_stock_id || '';
                                 
                                 newHtml += `
                                 <div class="d-flex gap-1 mb-1 serial-row">
+                                    <input type="hidden" name="items[${cIdx}][serials][${loopIdx}][in_stock_id]" class="serial-instock-input" value="${inStockId}">
                                     <input type="text" name="items[${cIdx}][serials][${loopIdx}][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx" value="${ser.prefix || ''}">
                                     <input type="text" name="items[${cIdx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${startFormatted}">
                                     <input type="text" name="items[${cIdx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${endFormatted}">
@@ -876,6 +890,7 @@
             const idx = wizardBtn.dataset.index;
             const matName = wizardBtn.dataset.matname;
             const multiplier = parseInt(wizardBtn.dataset.multiplier, 10) || getRowSerialMultiplier(idx);
+            const allowDouble = parseInt(wizardBtn.dataset.allowdouble, 10) === 1;
             const stocks = JSON.parse(wizardBtn.dataset.stocks || '[]');
             
             const targetQtyInput = document.querySelector(`.data-qty-input[data-index="${idx}"]`);
@@ -899,6 +914,15 @@
                 }
             }
 
+            const doubleNoteEl = document.getElementById('wizard-double-note');
+            if (doubleNoteEl) {
+                if (allowDouble) {
+                    doubleNoteEl.classList.remove('d-none');
+                } else {
+                    doubleNoteEl.classList.add('d-none');
+                }
+            }
+
             document.getElementById('wizard-mat-name').textContent = matName;
             document.getElementById('wizard-target-qty').textContent = targetQty;
             document.getElementById('wizard-index').value = idx;
@@ -918,6 +942,10 @@
                     const awl = st.seri_awal ? formatSeriVisual(st.seri_awal) : '';
                     const akh = st.seri_akhir ? formatSeriVisual(st.seri_akhir) : '';
                     const price = parseFloat(st.harga_satuan || st.price) || 0;
+                    const inStockId = st.in_stock_id || st.id || '';
+                    const sppmNo = st.sppm_no || '';
+                    const sppmDate = st.sppm_date || '';
+                    const batchNumber = st.batch_number || 1;
                     
                     let displaySeri = '';
                     if (awl !== '' && akh !== '') {
@@ -927,9 +955,13 @@
                         displaySeri = `<span class="text-muted fst-italic">Tanpa Rentang Seri (Null Database)</span>`;
                     }
 
+                    const sppmBadge = sppmNo
+                        ? `<div class="mt-1"><span class="badge bg-primary bg-opacity-10 text-primary border border-primary" style="font-size: 0.68rem;"><i class="fa-solid fa-file-invoice me-1"></i>${sppmNo} (${sppmDate}) &bull; Tahap ${batchNumber}</span></div>`
+                        : '';
+
                     const priceBadge = price > 0 
                         ? `<span class="badge bg-success bg-opacity-10 text-success border border-success mt-1">Rp ${formatRupiah(price).replace('Rp ', '')}</span>` 
-                        : `<span class="badge bg-secondary bg-opacity-10 text-secondary border mt-1" title="Data harga_satuan di tabel stok bernilai 0">Rp 0</span>`;
+                        : `<span class="badge bg-secondary bg-opacity-10 text-secondary border mt-1" title="Data harga_satuan bernilai 0">Rp 0</span>`;
                     
                     tbody.innerHTML += `
                         <tr>
@@ -937,8 +969,10 @@
                                 <input class="form-check-input wizard-check border-primary" type="checkbox" value="${i}" id="w_check_${i}" style="transform: scale(1.3);">
                             </td>
                             <td class="align-middle">
-                                ${displaySeri}<br>
+                                ${displaySeri}
+                                ${sppmBadge}
                                 ${priceBadge}
+                                <input type="hidden" id="w_instock_${i}" value="${inStockId}">
                                 <input type="hidden" id="w_pfx_${i}" value="${pfx}">
                                 <input type="hidden" id="w_start_${i}" value="${st.seri_awal || ''}">
                                 <input type="hidden" id="w_price_${i}" value="${price}">
@@ -1007,7 +1041,7 @@
         }
     }
 
-    // TERAPKAN WIZARD KE SELURUH MATERIIL BERSERI
+    // TERAPKAN WIZARD KE MATERIIL BERSERI YANG DIPILIH
     document.getElementById('btn-apply-wizard')?.addEventListener('click', function() {
         const target = parseInt(document.getElementById('wizard-target-qty').textContent) || 0;
         const totalQty = parseInt(document.getElementById('wizard-total-taken').textContent) || 0;
@@ -1032,6 +1066,7 @@
                 totalPrice += qty * price;
                 if(price > maxPrice) maxPrice = price;
 
+                const inStockId = document.getElementById(`w_instock_${i}`).value;
                 const pfx = document.getElementById(`w_pfx_${i}`).value;
                 const startRaw = document.getElementById(`w_start_${i}`).value;
                 let endRaw = '';
@@ -1043,6 +1078,7 @@
                 }
                 
                 selectedSerials.push({
+                    in_stock_id: inStockId,
                     prefix: pfx,
                     start: startRaw ? formatSeriVisual(startRaw) : '',
                     end: endRaw ? formatSeriVisual(endRaw.toString()) : ''
@@ -1051,7 +1087,7 @@
         });
 
         if(selectedSerials.length === 0) {
-            selectedSerials.push({prefix:'', start:'', end:''}); 
+            selectedSerials.push({in_stock_id:'', prefix:'', start:'', end:''}); 
         }
 
         const targetQtyInput = document.querySelector(`.data-qty-input[data-index="${originalIdx}"]`);
@@ -1086,6 +1122,7 @@
                 
                 newHtml += `
                 <div class="d-flex gap-1 mb-1 serial-row">
+                    <input type="hidden" name="items[${originalIdx}][serials][${loopIdx}][in_stock_id]" class="serial-instock-input" value="${ser.in_stock_id || ''}">
                     <input type="text" name="items[${originalIdx}][serials][${loopIdx}][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx" value="${ser.prefix}">
                     <input type="text" name="items[${originalIdx}][serials][${loopIdx}][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal" value="${ser.start}">
                     <input type="text" name="items[${originalIdx}][serials][${loopIdx}][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir" value="${ser.end}">

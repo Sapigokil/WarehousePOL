@@ -307,19 +307,21 @@ class InboundController extends Controller
                         $realRanges = $sppmRanges;
                     }
 
-                    // Cek Overlap di Database InStock untuk setiap rentang
-                    foreach ($realRanges as $rng) {
-                        $isOverlap = InStock::where('material_id', $matId)
-                            ->where('serial_prefix', $rng['prefix'])
-                            ->whereNotNull('serial_start')
-                            ->whereNotNull('serial_end')
-                            ->where('serial_start', '<=', $rng['end'])
-                            ->where('serial_end', '>=', $rng['start'])
-                            ->exists();
+                    // Cek Overlap di Database InStock hanya jika allow_double_serial == 0
+                    if ((int) ($mat->allow_double_serial ?? 0) === 0) {
+                        foreach ($realRanges as $rng) {
+                            $isOverlap = InStock::where('material_id', $matId)
+                                ->where('serial_prefix', $rng['prefix'])
+                                ->whereNotNull('serial_start')
+                                ->whereNotNull('serial_end')
+                                ->where('serial_start', '<=', $rng['end'])
+                                ->where('serial_end', '>=', $rng['start'])
+                                ->exists();
 
-                        if ($isOverlap) {
-                            $pLabel = $rng['prefix'] ?: '-';
-                            throw new \InvalidArgumentException("GAGAL! Rentang Nomor Seri ({$rng['start']} s/d {$rng['end']}) pada {$matName} (Prefix: {$pLabel}) tumpang tindih dengan stok yang sudah terdaftar.");
+                            if ($isOverlap) {
+                                $pLabel = $rng['prefix'] ?: '-';
+                                throw new \InvalidArgumentException("GAGAL! Rentang Nomor Seri ({$rng['start']} s/d {$rng['end']}) pada {$matName} (Prefix: {$pLabel}) tumpang tindih dengan stok yang sudah terdaftar.");
+                            }
                         }
                     }
                 }
@@ -539,23 +541,26 @@ class InboundController extends Controller
                         $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap Baru', $serialMultiplier);
                     }
 
-                    foreach ($realRanges as $rng) {
-                        $overlapQuery = InStock::where('material_id', $matId)
-                            ->where('serial_prefix', $rng['prefix'])
-                            ->whereNotNull('serial_start')
-                            ->whereNotNull('serial_end')
-                            ->where('serial_start', '<=', $rng['end'])
-                            ->where('serial_end', '>=', $rng['start']);
+                    // Cek Overlap di Database InStock hanya jika allow_double_serial == 0
+                    if ((int) ($mat->allow_double_serial ?? 0) === 0) {
+                        foreach ($realRanges as $rng) {
+                            $overlapQuery = InStock::where('material_id', $matId)
+                                ->where('serial_prefix', $rng['prefix'])
+                                ->whereNotNull('serial_start')
+                                ->whereNotNull('serial_end')
+                                ->where('serial_start', '<=', $rng['end'])
+                                ->where('serial_end', '>=', $rng['start']);
 
-                        if ($currentMode === 'mode-1') {
-                            $overlapQuery->whereHas('log', function ($q) use ($sppm) {
-                                $q->where('in_sppm_id', '!=', $sppm->id);
-                            });
-                        }
+                            if ($currentMode === 'mode-1') {
+                                $overlapQuery->whereHas('log', function ($q) use ($sppm) {
+                                    $q->where('in_sppm_id', '!=', $sppm->id);
+                                });
+                            }
 
-                        if ($overlapQuery->exists()) {
-                            $pLabel = $rng['prefix'] ?: '-';
-                            throw new \InvalidArgumentException("GAGAL UPDATE! Rentang Seri ({$rng['start']} s/d {$rng['end']}) pada {$matName} (Prefix: {$pLabel}) duplikat dengan dokumen lain.");
+                            if ($overlapQuery->exists()) {
+                                $pLabel = $rng['prefix'] ?: '-';
+                                throw new \InvalidArgumentException("GAGAL UPDATE! Rentang Seri ({$rng['start']} s/d {$rng['end']}) pada {$matName} (Prefix: {$pLabel}) duplikat dengan dokumen lain.");
+                            }
                         }
                     }
                 }
