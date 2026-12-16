@@ -1,34 +1,31 @@
 @extends('layouts.app')
-@section('title', 'Materiel Masuk')
+@section('title', 'Transaksi Barang Keluar')
 
 @push('styles')
 <style>
     /* Header Banner Styling (Navy Blue/Slate Theme Standar) */
-    .header-banner {
-        border-radius: 10px;
-        padding: 20px 25px;
-        color: white;
-        margin-bottom: 16px;
+    .header-banner { 
+        border-radius: 10px; 
+        padding: 20px 25px; 
+        color: white; 
+        margin-bottom: 16px; 
         position: relative; 
         overflow: hidden; 
         background: linear-gradient(135deg, #1e293b, #334155); 
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;
     }
-    .header-banner-icon {
-        position: absolute;
-        right: -2%;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 10rem;
-        color: #ffffff;
-        opacity: 0.08; 
-        pointer-events: none;
-        z-index: 1;
+    .header-banner-icon { 
+        position: absolute; 
+        right: -2%; 
+        top: 50%; 
+        transform: translateY(-50%); 
+        font-size: 10rem; 
+        color: #ffffff; 
+        opacity: 0.08;
+        pointer-events: none; 
+        z-index: 1; 
     }
-    .header-content {
-        position: relative;
-        z-index: 2;
-    }
+    .header-content { position: relative; z-index: 2; }
 
     /* Wrapper Frame Tabel + Scrollbar Atas */
     .table-wrapper-box {
@@ -87,69 +84,62 @@
     .table-frame::-webkit-scrollbar-thumb:hover {
         background: #64748b;
     }
-
-    /* Tata Letak Tabel Kompak & Berbobot */
-    .table-dense {
-        width: 100%;
-        min-width: 980px;
-        border-collapse: collapse;
-        background-color: #ffffff;
+    
+    .table-dense { 
+        width: 100%; 
+        min-width: 1080px;
+        border-collapse: collapse; 
+        background-color: #ffffff; 
     }
-    .table-dense thead th {
+    .table-dense thead th { 
         position: sticky;
         top: 0;
         z-index: 10;
         background-color: #f8fafc;
         box-shadow: inset 0 -2px 0 #e2e8f0;
-        color: #475569;
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        padding: 12px 15px;
-        font-weight: 700;
-        vertical-align: middle;
+        color: #475569; 
+        font-size: 0.75rem; 
+        text-transform: uppercase; 
+        letter-spacing: 0.5px; 
+        padding: 12px 15px; 
+        font-weight: 700; 
+        vertical-align: middle; 
         white-space: nowrap;
     }
-    .table-dense tbody tr.main-row {
-        border-bottom: 1px solid #f1f5f9;
-        transition: background-color 0.15s ease;
-    }
-    .table-dense tbody tr.main-row:hover {
-        background-color: #f8fafc;
-    }
-    .table-dense td {
-        padding: 10px 15px;
-        vertical-align: middle;
-        color: #334155;
-        font-size: 0.9rem;
-    }
-
-    /* Styling Fitur Accordion (Collapse) */
+    .table-dense tbody tr.main-row { border-bottom: 1px solid #f1f5f9; transition: background-color 0.15s ease; }
+    .table-dense tbody tr.main-row:hover { background-color: #f8fafc; }
+    .table-dense td { padding: 10px 15px; vertical-align: middle; color: #334155; font-size: 0.85rem; }
+    
+    .status-badge { font-size: 0.7rem; font-weight: 700; padding: 4px 8px; border-radius: 4px; letter-spacing: 0.5px; }
     .accordion-toggle { cursor: pointer; text-decoration: none; display: flex; align-items: center; width: 100%; border: none; background: transparent; padding: 0; }
     .accordion-toggle .fa-chevron-right { transition: transform 0.2s ease; font-size: 0.75rem; color: #94a3b8; }
-    .accordion-toggle:not(.collapsed) .fa-chevron-right { transform: rotate(90deg); color: #3b82f6; } 
+    .accordion-toggle:not(.collapsed) .fa-chevron-right { transform: rotate(90deg); color: #ef4444; }
     
-    .nested-table-container { background-color: #fafbfc; border-bottom: 1px solid #e2e8f0; box-shadow: inset 0 3px 6px -3px rgba(0,0,0,0.05); border-left: 3px solid #3b82f6; } 
+    .nested-table-container { background-color: #fafbfc; border-bottom: 1px solid #e2e8f0; box-shadow: inset 0 3px 6px -3px rgba(0,0,0,0.05); border-left: 3px solid #ef4444; }
     .nested-table { margin: 0; background: transparent; width: 100%; }
     .nested-table th { font-size: 0.7rem; color: #64748b; font-weight: 700; text-transform: uppercase; padding: 8px 15px; border-bottom: 1px solid #e2e8f0; background-color: #f1f5f9; }
-    .nested-table td { padding: 8px 15px; color: #334155; font-size: 0.85rem; border: none; border-bottom: 1px dashed #e2e8f0; vertical-align: middle;}
+    .nested-table td { padding: 8px 15px; color: #334155; font-size: 0.85rem; border: none; border-bottom: 1px dashed #e2e8f0; vertical-align: middle; }
     .nested-table tr:last-child td { border-bottom: none; }
     
-    .status-badge { font-size: 0.7rem; padding: 4px 8px; border-radius: 4px; font-weight: 700; letter-spacing: 0.5px; }
-
     /* Baris Induk Spesial */
     .row-parent-header { background-color: #f8fafc; }
 
     /* Multi-Serial Pill List */
     .serial-range-pill {
-        display: block;
-        font-size: 0.65rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.68rem;
         background: #f8fafc;
         border: 1px solid #e2e8f0;
         border-radius: 4px;
-        padding: 2px 5px;
-        margin-top: 2px;
+        padding: 2px 7px;
+        margin-bottom: 3px;
         color: #475569;
+    }
+    .serial-range-pill:last-child {
+        margin-bottom: 0;
     }
 
     /* Checkbox Styling */
@@ -212,21 +202,35 @@
 
 @section('content')
 
+@php
+    $formatSeri = function($prefix, $start, $end) {
+        if (is_null($start) && is_null($end)) return '-';
+        $padAndDot = function($num) {
+            $s = str_pad($num ?? 0, 9, '0', STR_PAD_LEFT);
+            return substr($s, 0, 3) . '.' . substr($s, 3, 3) . '.' . substr($s, 6, 3);
+        };
+        $s_formatted = $padAndDot($start);
+        $e_formatted = $padAndDot($end);
+        
+        $p = $prefix ? "<span class='text-danger fw-bold me-1'>{$prefix}</span>" : '';
+        return "{$p}<span class='fw-bold'>{$s_formatted}</span> s/d <span class='fw-bold'>{$e_formatted}</span>";
+    };
+@endphp
+
 <div class="header-banner d-flex justify-content-between align-items-center flex-wrap gap-3">
-    <i class="fa-solid fa-truck-ramp-box header-banner-icon"></i>
-    
+    <i class="fa-solid fa-truck-fast header-banner-icon"></i>
     <div class="header-content">
-        <h4 class="fw-bold mb-1"><i class="fa-solid fa-file-signature me-2"></i> Materiel Masuk</h4>
-        <p class="mb-0 text-white-50 small">Pencatatan Materiel Masuk berdasarkan SPPM</p>
+        <h4 class="fw-bold mb-1"><i class="fa-solid fa-truck-fast me-2"></i> Pengeluaran / Barang Keluar</h4>
+        <p class="mb-0 text-white-50 small">Kelola dokumen Surat Perintah Pengiriman Materiil (SPPM) Keluar.</p>
     </div>
     <div class="header-content d-flex gap-2">
-        @can('Inbound Create')
-        <button type="button" class="btn btn-light fw-bold text-dark shadow-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalImportExcel" style="border-radius: 8px;">
-            <i class="fa-solid fa-file-excel text-success me-1"></i> Import SPPM
+        @can('Outbound Create')
+        <button type="button" class="btn btn-light fw-bold text-dark shadow-sm px-3 py-2" data-bs-toggle="modal" data-bs-target="#modalImportStandar" style="border-radius: 8px;">
+            <i class="fa-solid fa-file-excel text-success me-1"></i> Import SPPM Keluar
         </button>
         
-        <a href="{{ route('inbound.create') }}" class="btn btn-primary fw-bold shadow-sm px-4 py-2 border border-light" style="border-radius: 8px;">
-            <i class="fa-solid fa-plus me-1"></i> Input SPPM Baru
+        <a href="{{ route('outbounds.create') }}" class="btn btn-primary fw-bold shadow-sm px-4 py-2 border border-light" style="border-radius: 8px;">
+            <i class="fa-solid fa-plus me-1"></i> SPPM Keluar Baru
         </a>
         @endcan
     </div>
@@ -240,53 +244,48 @@
 @endif
 @if(session('error'))
     <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm py-2" role="alert">
-        <i class="fa-solid fa-triangle-exclamation me-2"></i> {{ session('error') }}
+        <i class="fa-solid fa-triangle-exclamation me-2"></i>{{ session('error') }}
         <button type="button" class="btn-close pb-2" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 @endif
 
-<form method="GET" action="{{ route('inbound.index') }}" class="mb-3">
+<form method="GET" action="{{ route('outbounds.index') }}" class="mb-3">
+    <input type="hidden" name="sort_by" value="{{ $sortBy }}">
+    <input type="hidden" name="sort_dir" value="{{ $sortDir }}">
+
     <div class="row g-2 align-items-center bg-white p-2 rounded shadow-sm border border-light">
         <div class="col-12 col-md-auto d-flex align-items-center">
             <span class="text-muted small me-2 fw-semibold d-none d-md-inline">Tampil:</span>
-            <select name="limit" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="width: 70px;">
+            <select name="limit" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="width: 70px;" title="Jumlah Tampil">
                 <option value="10" {{ $limit == 10 ? 'selected' : '' }}>10</option>
                 <option value="25" {{ $limit == 25 ? 'selected' : '' }}>25</option>
                 <option value="50" {{ $limit == 50 ? 'selected' : '' }}>50</option>
-                <option value="all" {{ $limit == 'all' ? 'selected' : '' }}>All</option>
             </select>
         </div>
-        
-        <div class="col-12 col-md-auto">
-            <select name="category_id" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="min-width: 150px;">
+
+        <div class="col-6 col-md-auto">
+            <select name="year" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="width: 100px;">
+                <option value="">-- Tahun --</option>
+                @foreach($years as $yr)
+                    <option value="{{ $yr }}" {{ (isset($yearFilter) && $yearFilter == $yr) ? 'selected' : '' }}>{{ $yr }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="col-6 col-md-auto">
+            <select name="category_id" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="min-width: 170px;">
                 <option value="">-- Semua Kategori --</option>
-                @foreach($categories as $category)
-                    <option value="{{ $category->id }}" {{ (isset($category_id) && $category_id == $category->id) ? 'selected' : '' }}>{{ $category->name }}</option>
+                @foreach($categories as $cat)
+                    <option value="{{ $cat->id }}" {{ (isset($categoryId) && $categoryId == $cat->id) ? 'selected' : '' }}>{{ strtoupper($cat->name) }}</option>
                 @endforeach
             </select>
         </div>
 
-        <div class="col-6 col-md-auto">
-            <select name="bulan" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()">
-                <option value="">-- Semua Bulan --</option>
-                @php
-                    $months = [
-                        '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April', 
-                        '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus', 
-                        '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
-                    ];
-                @endphp
-                @foreach($months as $num => $name)
-                    <option value="{{ $num }}" {{ (isset($bulan) && $bulan == $num) ? 'selected' : '' }}>{{ $name }}</option>
-                @endforeach
-            </select>
-        </div>
-
-        <div class="col-6 col-md-auto">
-            <select name="tahun" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()">
-                <option value="">-- Semua Tahun --</option>
-                @foreach($availableYears as $y)
-                    <option value="{{ $y }}" {{ (isset($tahun) && $tahun == $y) ? 'selected' : '' }}>{{ $y }}</option>
+        <div class="col-12 col-md-auto">
+            <select name="destination_id" class="form-select form-select-sm shadow-none bg-light" onchange="this.form.submit()" style="min-width: 190px;">
+                <option value="">-- Semua Tujuan / Kesatuan --</option>
+                @foreach($destinations as $dest)
+                    <option value="{{ $dest->id }}" {{ (isset($destinationId) && $destinationId == $dest->id) ? 'selected' : '' }}>{{ $dest->name }}</option>
                 @endforeach
             </select>
         </div>
@@ -294,18 +293,19 @@
         <div class="col flex-grow-1"></div>
 
         <div class="col-12 col-md-auto">
-            <div class="input-group input-group-sm" style="min-width: 280px;">
-                <input type="text" name="search" class="form-control shadow-none bg-light" placeholder="Cari SPPM, Nama, Kode, Seri..." value="{{ $search }}">
-                <button class="btn btn-dark px-3 shadow-none" type="submit">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                </button>
+            <div class="input-group input-group-sm" style="min-width: 260px;">
+                <input type="text" name="search" class="form-control shadow-none bg-light" placeholder="Cari No SPPM / Tujuan..." value="{{ $search }}">
+                <button class="btn btn-dark px-3 shadow-none" type="submit"><i class="fa-solid fa-magnifying-glass"></i></button>
+                @if($search || $categoryId || $destinationId || $yearFilter)
+                    <a href="{{ route('outbounds.index') }}" class="btn btn-outline-danger" title="Reset Semua Filter"><i class="fa-solid fa-xmark"></i></a>
+                @endif
             </div>
         </div>
     </div>
 </form>
 
-<!-- Form Mass Delete (Pembungkus Tabel) -->
-<form id="massDeleteForm" action="{{ route('inbound.mass_destroy') }}" method="POST">
+<!-- Form Mass Delete -->
+<form id="massDeleteForm" action="{{ route('outbounds.mass_destroy') }}" method="POST">
     @csrf
     @method('DELETE')
     <div class="table-wrapper-box shadow-sm">
@@ -315,21 +315,20 @@
         </div>
 
         <!-- Frame Utama Tabel -->
-        <div class="table-frame" id="inboundTableFrame">
-            <table class="table-dense" id="inboundMainTable">
+        <div class="table-frame" id="outboundTableFrame">
+            <table class="table-dense" id="outboundMainTable">
                 <thead>
                     <tr>
-                        @can('Inbound Delete')
+                        @can('Outbound Delete')
                         <th width="3%" class="text-center px-2">
                             <div class="form-check d-flex justify-content-center m-0">
                                 <input class="form-check-input" type="checkbox" id="checkAll">
                             </div>
                         </th>
                         @endcan
-                        <th width="27%">
-                            <!-- Link Sorting untuk No. SPPM -->
+                        <th width="20%">
                             <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'sppm_no', 'sort_dir' => ($sortBy == 'sppm_no' && $sortDir == 'asc') ? 'desc' : 'asc']) }}" class="text-dark text-decoration-none d-flex align-items-center">
-                                No. SPPM / Dokumen
+                                No Dokumen SPPM
                                 @if($sortBy == 'sppm_no')
                                     <i class="fa-solid fa-sort-{{ $sortDir == 'asc' ? 'up' : 'down' }} ms-1"></i>
                                 @else
@@ -337,10 +336,19 @@
                                 @endif
                             </a>
                         </th>
-                        <th width="10%">Kategori</th>
-                        <th class="text-center" width="15%">QTY</th>
-                        <th width="13%">
-                            <!-- Link Sorting untuk Tgl Dokumen -->
+                        <th width="16%">
+                            <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'destination_name', 'sort_dir' => ($sortBy == 'destination_name' && $sortDir == 'asc') ? 'desc' : 'asc']) }}" class="text-dark text-decoration-none d-flex align-items-center">
+                                Tujuan Pengiriman
+                                @if($sortBy == 'destination_name')
+                                    <i class="fa-solid fa-sort-{{ $sortDir == 'asc' ? 'up' : 'down' }} ms-1"></i>
+                                @else
+                                    <i class="fa-solid fa-sort text-muted ms-1 opacity-50"></i>
+                                @endif
+                            </a>
+                        </th>
+                        <th width="11%">Kategori</th>
+                        <th width="9%" class="text-center">QTY</th>
+                        <th width="11%">
                             <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'sppm_date', 'sort_dir' => ($sortBy == 'sppm_date' && $sortDir == 'asc') ? 'desc' : 'asc']) }}" class="text-dark text-decoration-none d-flex align-items-center">
                                 Tgl Dokumen
                                 @if($sortBy == 'sppm_date')
@@ -350,8 +358,7 @@
                                 @endif
                             </a>
                         </th>
-                        <th width="10%">
-                            <!-- Link Sorting untuk Pembaruan Terakhir -->
+                        <th width="12%">
                             <a href="{{ request()->fullUrlWithQuery(['sort_by' => 'created_at', 'sort_dir' => ($sortBy == 'created_at' && $sortDir == 'asc') ? 'desc' : 'asc']) }}" class="text-dark text-decoration-none d-flex align-items-center">
                                 Pembaruan Terakhir
                                 @if($sortBy == 'created_at')
@@ -361,78 +368,43 @@
                                 @endif
                             </a>
                         </th>
-                        <th width="10%" class="text-center">Status</th>
-                        <th width="12%" class="text-center">Aksi</th>
+                        <th width="8%" class="text-center">Status</th>
+                        <th width="10%" class="text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
+                    @forelse($outbounds as $sppm)
                     @php
-                        // Helper visual format angka seri 9 digit dengan titik ribuan dan prefix
-                        $formatSeri = function($prefix, $start, $end) {
-                            if (is_null($start) && is_null($end)) return '-';
-                            
-                            $padAndDot = function($num) {
-                                $s = str_pad($num ?? 0, 9, '0', STR_PAD_LEFT);
-                                return substr($s, 0, 3) . '.' . substr($s, 3, 3) . '.' . substr($s, 6, 3);
-                            };
-
-                            $s_formatted = $padAndDot($start);
-                            $e_formatted = $padAndDot($end);
-                            
-                            $p = $prefix ? "<span class='text-primary fw-bold me-1'>{$prefix}</span>" : '';
-                            return "{$p}<span class='fw-bold'>{$s_formatted}</span> s/d <span class='fw-bold'>{$e_formatted}</span>";
-                        };
-
-                        // Helper ekstraksi multi-rentang seri SPPM per item
-                        $getSppmSerialRanges = function($sppmModel, $detailModel) {
-                            $firstLog = $sppmModel->logs->where('batch_number', 1)->first();
-                            $b1Stocks = $firstLog
-                                ? $firstLog->stocks->where('material_id', $detailModel->material_id)
-                                    ->filter(fn($st) => !is_null($st->serial_start) || !is_null($st->serial_end))
-                                    ->values()
-                                : collect();
-
-                            if ($b1Stocks->count() > 0) {
-                                return $b1Stocks->map(fn($st) => [
-                                    'prefix' => $st->serial_prefix,
-                                    'start'  => $st->serial_start,
-                                    'end'    => $st->serial_end,
-                                ])->toArray();
-                            }
-
-                            if (!is_null($detailModel->sppm_serial_start) || !is_null($detailModel->sppm_serial_end)) {
-                                return [[
-                                    'prefix' => $detailModel->sppm_serial_prefix,
-                                    'start'  => $detailModel->sppm_serial_start,
-                                    'end'    => $detailModel->sppm_serial_end,
-                                ]];
-                            }
-
-                            return [];
-                        };
+                        $allOutStocks = $sppm->logs->flatMap->outStocks;
                     @endphp
-
-                    @forelse($sppms as $sppm)
                     <tr class="main-row">
-                        @can('Inbound Delete')
+                        @can('Outbound Delete')
                         <td class="text-center px-2">
                             <div class="form-check d-flex justify-content-center m-0">
                                 <input class="form-check-input item-checkbox" type="checkbox" name="ids[]" value="{{ $sppm->id }}" 
-                                       data-status="{{ $sppm->status }}">
+                                    data-status="{{ $sppm->status }}">
                             </div>
                         </td>
                         @endcan
                         <td class="text-nowrap">
                             <button class="accordion-toggle collapsed text-start" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSppm{{ $sppm->id }}" aria-expanded="false">
                                 <i class="fa-solid fa-chevron-right me-2"></i>
-                                <i class="fa-solid fa-file-invoice text-theme me-2 opacity-75"></i> <span class="fw-bold text-dark">{{ $sppm->sppm_no }}</span>
+                                <i class="fa-solid fa-file-export text-danger me-2 opacity-75"></i> <span class="fw-bold text-dark">{{ $sppm->sppm_no }}</span>
                                 <span class="badge bg-secondary bg-opacity-10 text-secondary border ms-2" style="font-size: 0.7rem;">{{ $sppm->details->count() }} Item</span>
                             </button>
                         </td>
-                        <td class="text-nowrap">
-                            <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 0.75rem;">{{ $sppm->category->name ?? '-' }}</span>
+                        <td class="fw-bold text-secondary text-nowrap">
+                            <i class="fa-solid fa-map-location-dot me-1 opacity-50"></i> {{ $sppm->destination->name ?? 'Tidak Diketahui' }}
                         </td>
-
+                        <td class="text-nowrap">
+                            @if($sppm->main_category != '-')
+                                <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 0.75rem;">
+                                    {{ $sppm->main_category }}
+                                </span>
+                            @else
+                                <span class="text-muted fw-normal">-</span>
+                            @endif
+                        </td>
                         <td class="text-center fw-bold text-nowrap">
                             @if($sppm->main_qty > 0)
                                 {{ number_format($sppm->main_qty, 0, ',', '.') }}
@@ -444,78 +416,69 @@
                         <td class="fw-semibold text-nowrap">
                             {{ \Carbon\Carbon::parse($sppm->sppm_date)->format('d M Y') }}
                         </td>
-                        
                         <td class="text-nowrap">
                             <span class="text-dark d-block fw-semibold" style="font-size: 0.8rem;">{{ $sppm->updated_at->diffForHumans() }}</span>
                             <span class="text-muted d-block mt-0.5" style="font-size: 0.75rem;"><i class="fa-solid fa-user-pen me-1 opacity-50"></i>{{ $sppm->updater->name ?? 'Sistem' }}</span>
                         </td>
-
                         <td class="text-center text-nowrap">
                             @if($sppm->status == 'completed')
-                                <span class="status-badge bg-success bg-opacity-10 text-success border border-success">SELESAI</span>
-                            @elseif($sppm->status == 'partial')
-                                <span class="status-badge bg-warning bg-opacity-10 text-warning border border-warning">PARSIAL</span>
+                                <span class="status-badge bg-success bg-opacity-10 text-success border border-success">FINAL</span>
                             @else
-                                <span class="status-badge bg-secondary bg-opacity-10 text-secondary border border-secondary">TUNDA</span>
+                                <span class="status-badge bg-secondary bg-opacity-10 text-secondary border border-secondary">DRAFT</span>
                             @endif
                         </td>
                         <td class="text-center text-nowrap">
                             <div class="d-flex justify-content-center align-items-center flex-nowrap gap-1">
-                                <!-- TOMBOL SHOW (READ-ONLY) -->
-                                <a href="{{ route('inbound.show', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Lihat Detail (Read-Only)">
+                                @if($sppm->status == 'completed')
+                                    <a href="{{ route('outbounds.print', $sppm->id) }}" target="_blank" class="btn btn-sm btn-info text-white border-0 shadow-sm rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Cetak SPPM">
+                                        <i class="fa-solid fa-print"></i>
+                                    </a>
+                                @endif
+
+                                <a href="{{ route('outbounds.show', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Lihat Detail (Read-Only)">
                                     <i class="fa-solid fa-eye text-info"></i>
                                 </a>
-                                
-                                @can('Inbound Edit')
-                                <a href="{{ route('inbound.edit', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Input / Ubah Realisasi">
+
+                                @can('Outbound Edit')
+                                <a href="{{ route('outbounds.edit', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Edit / Koreksi Data">
                                     <i class="fa-solid fa-pen text-theme"></i>
                                 </a>
                                 @endcan
-                                
-                                @can('Inbound Delete')
-                                <!-- Tombol Delete Tunggal Dialihkan ke onclick function untuk mencegah nested form -->
-                                <button type="button" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Hapus Data"
+
+                                @can('Outbound Delete')
+                                <button type="button" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5 text-danger" style="font-size: 0.8rem;" title="Batalkan & Hapus Data" 
                                     onclick="deleteSingle({{ $sppm->id }}, '{{ $sppm->status }}')">
-                                    <i class="fa-solid fa-trash text-danger"></i>
+                                    <i class="fa-solid fa-trash"></i>
                                 </button>
                                 @endcan
                             </div>
                         </td>
                     </tr>
-
                     <tr class="border-0">
-                        <td colspan="{{ auth()->user()->can('Inbound Delete') ? 8 : 7 }}" class="p-0 border-0">
+                        <td colspan="{{ auth()->user()->can('Outbound Delete') ? 9 : 8 }}" class="p-0 border-0">
                             <div class="collapse" id="collapseSppm{{ $sppm->id }}">
                                 <div class="nested-table-container px-4 py-3">
-                                    <div class="d-flex justify-content-between align-items-end mb-2">
-                                        <h6 class="fw-bold text-theme m-0" style="font-size: 0.8rem;"><i class="fa-solid fa-clock-rotate-left me-1"></i> RIWAYAT KEDATANGAN & KELENGKAPAN BARANG</h6>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <h6 class="fw-bold text-danger m-0" style="font-size: 0.8rem;"><i class="fa-solid fa-list-check me-1"></i> RINCIAN BARANG KELUAR</h6>
                                         @if($sppm->status != 'completed')
-                                            @can('Inbound Edit')
-                                            <a href="{{ route('inbound.edit', $sppm->id) }}" class="btn btn-sm btn-dark" style="font-size: 0.7rem;"><i class="fa-solid fa-truck-loading me-1"></i> Input Gelombang Masuk</a>
+                                            @can('Outbound Edit')
+                                            <a href="{{ route('outbounds.edit', $sppm->id) }}" class="btn btn-sm btn-dark" style="font-size: 0.7rem;"><i class="fa-solid fa-pen-to-square me-1"></i> Finalisasi Dokumen</a>
                                             @endcan
                                         @endif
                                     </div>
+                                    
                                     <div class="bg-white border rounded">
                                         <table class="table nested-table mb-0 text-nowrap">
                                             <thead>
                                                 <tr>
-                                                    <th>Nama Barang / Varian</th>
-                                                    <th class="text-center text-primary">Data SPPM</th>
-                                                    
-                                                    @foreach($sppm->logs as $log)
-                                                        <th class="text-center border-start">
-                                                            Tahap {{ $log->batch_number }}<br>
-                                                            <span class="text-muted fw-normal" style="font-size: 0.6rem;">{{ \Carbon\Carbon::parse($log->receive_date)->format('d/m/Y') }}</span>
-                                                        </th>
-                                                    @endforeach
-                                                    
-                                                    <th class="text-center border-start bg-light text-dark">Total Masuk</th>
-                                                    <th class="text-center text-danger">Kekurangan</th>
+                                                    <th width="36%">Nama Barang / Varian</th>
+                                                    <th width="16%" class="text-end">Total Harga</th>
+                                                    <th width="14%" class="text-center text-primary border-start">Jumlah Keluar</th>
+                                                    <th width="34%" class="border-start">Potongan Nomor Seri (Fisik)</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 @php
-                                                    // 1. Ekstrak Parent dan Child ke dalam koleksi terpisah
                                                     $parents = $sppm->details->filter(function($d) {
                                                         return is_null($d->material->parent_id);
                                                     })->sortBy(function($d) {
@@ -530,26 +493,18 @@
                                                 @foreach($parents as $parentDetail)
                                                     @php
                                                         $isParentHeader = $parentDetail->material->children()->count() > 0;
-                                                        $totalMasuk = 0;
                                                     @endphp
                                                     
                                                     @if($isParentHeader)
-                                                        {{-- BARIS INDUK (PARENT HEADER) --}}
                                                         <tr class="row-parent-header">
                                                             <td class="fw-bold text-dark text-uppercase" style="font-size: 0.8rem;">
-                                                                <i class="fa-solid fa-folder-open text-theme me-2 opacity-75"></i> {{ $parentDetail->material->name }}
+                                                                <i class="fa-solid fa-folder-open text-danger me-2 opacity-75"></i> {{ $parentDetail->material->name }}
                                                             </td>
-                                                            <td class="text-center text-muted align-middle">-</td>
-                                                            
-                                                            @foreach($sppm->logs as $log)
-                                                                <td class="text-center border-start text-muted align-middle">-</td>
-                                                            @endforeach
-                                                            
-                                                            <td class="text-center border-start bg-light text-muted align-middle">-</td>
-                                                            <td class="text-center text-muted align-middle">-</td>
+                                                            <td class="text-end text-muted align-middle">-</td>
+                                                            <td class="text-center border-start text-muted align-middle">-</td>
+                                                            <td class="border-start text-muted align-middle">-</td>
                                                         </tr>
                                                         
-                                                        {{-- RENDER ANAK-ANAKNYA DI BAWAH INDUK INI --}}
                                                         @if(isset($childrenGrouped[$parentDetail->material_id]))
                                                             @php
                                                                 $sortedChildren = $childrenGrouped[$parentDetail->material_id]->sortBy(function($c) {
@@ -559,128 +514,96 @@
                                                             
                                                             @foreach($sortedChildren as $childDetail)
                                                                 @php
-                                                                    $totalMasukChild = 0;
-                                                                    $childSppmRanges = ($childDetail->material->pakai_seri == 1)
-                                                                        ? $getSppmSerialRanges($sppm, $childDetail)
-                                                                        : [];
+                                                                    $isPasangChild = strtoupper(trim((string) ($childDetail->material->satuan ?? ''))) === 'PASANG';
+                                                                    $childSerialStocks = $allOutStocks->where('material_id', $childDetail->material_id)
+                                                                        ->filter(fn($st) => !is_null($st->seri_awal) || !is_null($st->seri_akhir));
                                                                 @endphp
                                                                 <tr>
-                                                                    <td class="fw-semibold">
+                                                                    <td class="fw-semibold align-middle">
                                                                         <span style="margin-left: 1.5rem;"><i class="fa-solid fa-turn-up fa-rotate-90 text-muted me-2 opacity-50"></i></span>
-                                                                        <span class="d-inline-block">{{ $childDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $childDetail->material->satuan ?? '-' }})</span></span>
-                                                                        
-                                                                        @if(count($childSppmRanges) > 0)
-                                                                            <div class="mt-1" style="margin-left: 2.5rem;">
-                                                                                @foreach($childSppmRanges as $rIdx => $rng)
-                                                                                    <small class="text-muted d-block" style="font-size: 0.7rem;">
-                                                                                        <i class="fa-solid fa-tags me-1 opacity-75"></i>{{ count($childSppmRanges) > 1 ? 'Seri #' . ($rIdx + 1) . ':' : 'Seri:' }} {!! $formatSeri($rng['prefix'], $rng['start'], $rng['end']) !!}
-                                                                                    </small>
-                                                                                @endforeach
-                                                                            </div>
-                                                                        @endif
+                                                                        {{ $childDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $childDetail->material->satuan ?? '-' }})</span>
                                                                     </td>
-                                                                    
-                                                                    <td class="text-center fw-bold text-primary bg-primary bg-opacity-10 align-middle">
+                                                                    <td class="text-end text-muted align-middle">
+                                                                        {{ $childDetail->harga_total > 0 ? 'Rp ' . number_format($childDetail->harga_total, 0, ',', '.') : '-' }}
+                                                                    </td>
+                                                                    <td class="text-center fw-bold text-primary bg-primary bg-opacity-10 border-start align-middle">
                                                                         {{ $childDetail->target_qty > 0 ? number_format($childDetail->target_qty, 0, ',', '.') : '-' }}
                                                                     </td>
-                                                                    
-                                                                    @foreach($sppm->logs as $log)
-                                                                        @php
-                                                                            $logStocks = $log->stocks->where('material_id', $childDetail->material_id);
-                                                                            $qty = $logStocks->sum('qty_received');
-                                                                            $totalMasukChild += $qty;
-                                                                            $serialStocks = $logStocks->filter(fn($st) => !is_null($st->serial_start) || !is_null($st->serial_end));
-                                                                        @endphp
-                                                                        <td class="text-center border-start text-muted align-middle">
-                                                                            <span class="d-block {{ $qty > 0 ? 'fw-bold text-dark' : '' }}">{{ $qty > 0 ? number_format($qty, 0, ',', '.') : '-' }}</span>
-                                                                            @if($serialStocks->count() > 0)
-                                                                                <div class="mt-1">
-                                                                                    @foreach($serialStocks as $st)
+                                                                    <td class="border-start align-middle">
+                                                                        @if($sppm->status == 'completed' && $childDetail->material->pakai_seri == 1 && $childDetail->target_qty > 0)
+                                                                            @if($childSerialStocks->count() > 0)
+                                                                                <div class="d-flex flex-column align-items-start">
+                                                                                    @foreach($childSerialStocks as $st)
+                                                                                        @php
+                                                                                            $serialCount = (!is_null($st->seri_awal) && !is_null($st->seri_akhir) && $st->seri_akhir >= $st->seri_awal)
+                                                                                                ? ($st->seri_akhir - $st->seri_awal + 1)
+                                                                                                : 0;
+                                                                                            $pillLabel = ($isPasangChild && $serialCount > 0)
+                                                                                                ? number_format($st->qty_keluar, 0, ',', '.') . ' psg (' . number_format($serialCount, 0, ',', '.') . ' seri)'
+                                                                                                : number_format($st->qty_keluar, 0, ',', '.');
+                                                                                        @endphp
                                                                                         <span class="serial-range-pill">
-                                                                                            {!! $formatSeri($st->serial_prefix, $st->serial_start, $st->serial_end) !!}
+                                                                                            <span>{!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}</span>
+                                                                                            <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ $pillLabel }}</span>
                                                                                         </span>
                                                                                     @endforeach
                                                                                 </div>
+                                                                            @else
+                                                                                <span class="text-muted fst-italic small">-</span>
                                                                             @endif
-                                                                        </td>
-                                                                    @endforeach
-                                                                    
-                                                                    @php
-                                                                        $sisaChild = max(0, $childDetail->target_qty - $totalMasukChild);
-                                                                    @endphp
-                                                                    <td class="text-center border-start bg-light fw-bold text-dark align-middle">
-                                                                        {{ $totalMasukChild > 0 ? number_format($totalMasukChild, 0, ',', '.') : '-' }}
-                                                                    </td>
-                                                                    <td class="text-center fw-bold align-middle {{ $sisaChild > 0 && $childDetail->target_qty > 0 ? 'text-danger bg-danger bg-opacity-10' : 'text-success' }}">
-                                                                        @if($childDetail->target_qty == 0)
-                                                                            <span class="text-muted">-</span>
+                                                                        @elseif($sppm->status != 'completed')
+                                                                            <span class="text-muted fst-italic small">Belum terpotong (Draft)</span>
                                                                         @else
-                                                                            {{ $sisaChild > 0 ? number_format($sisaChild, 0, ',', '.') : 'LENGKAP' }}
+                                                                            <span class="text-muted">-</span>
                                                                         @endif
                                                                     </td>
                                                                 </tr>
                                                             @endforeach
                                                         @endif
-
+                                                    
                                                     @else
-                                                        {{-- BARIS STANDALONE (PARENT YANG TIDAK PUNYA ANAK DI MASTER) --}}
                                                         @php
-                                                            $parentSppmRanges = ($parentDetail->material->pakai_seri == 1)
-                                                                ? $getSppmSerialRanges($sppm, $parentDetail)
-                                                                : [];
+                                                            $isPasangParent = strtoupper(trim((string) ($parentDetail->material->satuan ?? ''))) === 'PASANG';
+                                                            $parentSerialStocks = $allOutStocks->where('material_id', $parentDetail->material_id)
+                                                                ->filter(fn($st) => !is_null($st->seri_awal) || !is_null($st->seri_akhir));
                                                         @endphp
                                                         <tr>
-                                                            <td class="fw-semibold">
+                                                            <td class="fw-semibold align-middle">
                                                                 <i class="fa-solid fa-cube text-muted me-2 opacity-25"></i>
-                                                                <span class="d-inline-block">{{ $parentDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $parentDetail->material->satuan ?? '-' }})</span></span>
-                                                                
-                                                                @if(count($parentSppmRanges) > 0)
-                                                                    <div class="mt-1" style="margin-left: 1.5rem;">
-                                                                        @foreach($parentSppmRanges as $rIdx => $rng)
-                                                                            <small class="text-muted d-block" style="font-size: 0.7rem;">
-                                                                                <i class="fa-solid fa-tags me-1 opacity-75"></i>{{ count($parentSppmRanges) > 1 ? 'Seri #' . ($rIdx + 1) . ':' : 'Seri:' }} {!! $formatSeri($rng['prefix'], $rng['start'], $rng['end']) !!}
-                                                                            </small>
-                                                                        @endforeach
-                                                                    </div>
-                                                                @endif
+                                                                {{ $parentDetail->material->name }} <span class="text-muted fw-normal ms-1">({{ $parentDetail->material->satuan ?? '-' }})</span>
                                                             </td>
-                                                            
-                                                            <td class="text-center fw-bold text-primary bg-primary bg-opacity-10 align-middle">
+                                                            <td class="text-end text-muted align-middle">
+                                                                {{ $parentDetail->harga_total > 0 ? 'Rp ' . number_format($parentDetail->harga_total, 0, ',', '.') : '-' }}
+                                                            </td>
+                                                            <td class="text-center fw-bold text-primary bg-primary bg-opacity-10 border-start align-middle">
                                                                 {{ $parentDetail->target_qty > 0 ? number_format($parentDetail->target_qty, 0, ',', '.') : '-' }}
                                                             </td>
-                                                            
-                                                            @foreach($sppm->logs as $log)
-                                                                @php
-                                                                    $logStocks = $log->stocks->where('material_id', $parentDetail->material_id);
-                                                                    $qty = $logStocks->sum('qty_received');
-                                                                    $totalMasuk += $qty;
-                                                                    $serialStocks = $logStocks->filter(fn($st) => !is_null($st->serial_start) || !is_null($st->serial_end));
-                                                                @endphp
-                                                                <td class="text-center border-start text-muted align-middle">
-                                                                    <span class="d-block {{ $qty > 0 ? 'fw-bold text-dark' : '' }}">{{ $qty > 0 ? number_format($qty, 0, ',', '.') : '-' }}</span>
-                                                                    @if($serialStocks->count() > 0)
-                                                                        <div class="mt-1">
-                                                                            @foreach($serialStocks as $st)
+                                                            <td class="border-start align-middle">
+                                                                @if($sppm->status == 'completed' && $parentDetail->material->pakai_seri == 1 && $parentDetail->target_qty > 0)
+                                                                    @if($parentSerialStocks->count() > 0)
+                                                                        <div class="d-flex flex-column align-items-start">
+                                                                            @foreach($parentSerialStocks as $st)
+                                                                                @php
+                                                                                    $serialCount = (!is_null($st->seri_awal) && !is_null($st->seri_akhir) && $st->seri_akhir >= $st->seri_awal)
+                                                                                        ? ($st->seri_akhir - $st->seri_awal + 1)
+                                                                                        : 0;
+                                                                                    $pillLabel = ($isPasangParent && $serialCount > 0)
+                                                                                        ? number_format($st->qty_keluar, 0, ',', '.') . ' psg (' . number_format($serialCount, 0, ',', '.') . ' seri)'
+                                                                                        : number_format($st->qty_keluar, 0, ',', '.');
+                                                                                @endphp
                                                                                 <span class="serial-range-pill">
-                                                                                    {!! $formatSeri($st->serial_prefix, $st->serial_start, $st->serial_end) !!}
+                                                                                    <span>{!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}</span>
+                                                                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ $pillLabel }}</span>
                                                                                 </span>
                                                                             @endforeach
                                                                         </div>
+                                                                    @else
+                                                                        <span class="text-muted fst-italic small">-</span>
                                                                     @endif
-                                                                </td>
-                                                            @endforeach
-                                                            
-                                                            @php
-                                                                $sisa = max(0, $parentDetail->target_qty - $totalMasuk);
-                                                            @endphp
-                                                            <td class="text-center border-start bg-light fw-bold text-dark align-middle">
-                                                                {{ $totalMasuk > 0 ? number_format($totalMasuk, 0, ',', '.') : '-' }}
-                                                            </td>
-                                                            <td class="text-center fw-bold align-middle {{ $sisa > 0 && $parentDetail->target_qty > 0 ? 'text-danger bg-danger bg-opacity-10' : 'text-success' }}">
-                                                                @if($parentDetail->target_qty == 0)
-                                                                    <span class="text-muted">-</span>
+                                                                @elseif($sppm->status != 'completed')
+                                                                    <span class="text-muted fst-italic small">Belum terpotong (Draft)</span>
                                                                 @else
-                                                                    {{ $sisa > 0 ? number_format($sisa, 0, ',', '.') : 'LENGKAP' }}
+                                                                    <span class="text-muted">-</span>
                                                                 @endif
                                                             </td>
                                                         </tr>
@@ -695,9 +618,9 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="{{ auth()->user()->can('Inbound Delete') ? 8 : 7 }}" class="text-center py-5 text-muted bg-white">
+                        <td colspan="{{ auth()->user()->can('Outbound Delete') ? 9 : 8 }}" class="text-center py-5 text-muted bg-white">
                             <i class="fa-solid fa-file-circle-xmark fs-2 mb-2 opacity-25"></i>
-                            <p class="mb-0 small">Belum ada dokumen yang diregistrasikan.</p>
+                            <p class="mb-0 small">Belum ada dokumen SPPM Keluar atau data tidak ditemukan.</p>
                         </td>
                     </tr>
                     @endforelse
@@ -707,27 +630,23 @@
     </div>
 
     <!-- Area Action Bar Massal & Pagination -->
-    <div class="pagination-footer-bar shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2" id="inboundFooterBar">
+    <div class="pagination-footer-bar shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2" id="outboundFooterBar">
         <div class="d-flex align-items-center gap-3 flex-wrap">
             <div id="massActionArea" class="d-none">
-                @can('Inbound Delete')
+                @can('Outbound Delete')
                 <button type="button" class="btn btn-sm btn-danger fw-bold shadow-sm px-3" onclick="confirmMassDelete()">
                     <i class="fa-solid fa-trash-can me-1"></i> Hapus <span id="selectedCount">0</span> Terpilih
                 </button>
                 @endcan
             </div>
             <div class="text-muted" style="font-size: 0.8rem;">
-                @if($limit === 'all')
-                    Menampilkan seluruh <strong class="text-dark">{{ $sppms->total() }}</strong> dokumen
-                @else
-                    Menampilkan <strong class="text-dark">{{ $sppms->firstItem() ?? 0 }}–{{ $sppms->lastItem() ?? 0 }}</strong> dari <strong class="text-dark">{{ $sppms->total() }}</strong> dokumen
-                @endif
+                Menampilkan <strong class="text-dark">{{ $outbounds->firstItem() ?? 0 }}–{{ $outbounds->lastItem() ?? 0 }}</strong> dari <strong class="text-dark">{{ $outbounds->total() }}</strong> dokumen
             </div>
         </div>
 
-        @if($limit !== 'all' && $sppms->hasPages())
+        @if($outbounds->hasPages())
         <div class="pagination-clean ms-auto">
-            {{ $sppms->onEachSide(1)->links('pagination::bootstrap-5') }}
+            {{ $outbounds->onEachSide(1)->links('pagination::bootstrap-5') }}
         </div>
         @endif
     </div>
@@ -739,14 +658,14 @@
     @method('DELETE')
 </form>
 
-@can('Inbound Create')
-<!-- MODAL IMPORT EXCEL INBOUND -->
-<div class="modal fade" id="modalImportExcel" tabindex="-1" aria-labelledby="modalImportExcelLabel" aria-hidden="true" data-bs-backdrop="static">
+@can('Outbound Create')
+<!-- Modal Import Standar (Eks Import Khusus) -->
+<div class="modal fade" id="modalImportStandar" tabindex="-1" aria-labelledby="modalImportStandarLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-light border-bottom-0 pb-3">
-                <h6 class="modal-title fw-bold text-success" id="modalImportExcelLabel">
-                    <i class="fa-solid fa-file-import me-2"></i> Import SPPM Masuk
+                <h6 class="modal-title fw-bold text-danger" id="modalImportStandarLabel">
+                    <i class="fa-solid fa-file-import me-2"></i> Import SPPM Keluar
                 </h6>
                 <button type="button" class="btn-close shadow-none" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -764,32 +683,32 @@
                 @endif
 
                 <!-- 1. Form Unduh Template -->
-                <form action="{{ route('inbound.template') }}" method="GET" class="mb-4 p-3 bg-light rounded border border-success border-opacity-25">
+                <form action="{{ route('outbound.template.khusus') }}" method="GET" class="mb-4 p-3 bg-light rounded border border-danger border-opacity-25">
                     <h6 class="fw-bold text-dark mb-2" style="font-size: 0.85rem;">
-                        <span class="badge bg-success me-1">1</span> Unduh Format Template
+                        <span class="badge bg-danger me-1">1</span> Unduh Format Template
                     </h6>
-                    <p class="text-muted small mb-2">Pilih kategori untuk menyesuaikan kolom template barang masuk.</p>
+                    <p class="text-muted small mb-2">Pilih kategori untuk menyesuaikan kolom template barang keluar.</p>
                     
                     <div class="mb-3">
                         <select name="category_id" class="form-select form-select-sm" required>
                             <option value="">-- Pilih Kategori Komoditas --</option>
-                            @foreach($categories as $cat)
+                            @foreach(\App\Models\MaterialCategory::orderBy('nomor_urut', 'asc')->get() as $cat)
                                 <option value="{{ $cat->id }}">{{ strtoupper($cat->name) }}</option>
                             @endforeach
                         </select>
                     </div>
                     
-                    <button type="submit" class="btn btn-sm btn-outline-success fw-bold w-100">
+                    <button type="submit" class="btn btn-sm btn-outline-danger fw-bold w-100">
                         <i class="fa-solid fa-download me-1"></i> Download Template Excel
                     </button>
                 </form>
 
                 <!-- 2. Form Unggah File -->
-                <form action="{{ route('inbound.import') }}" method="POST" enctype="multipart/form-data">
+                <form action="{{ route('outbound.import.khusus') }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     <div class="mb-2">
                         <h6 class="fw-bold text-dark mb-2" style="font-size: 0.85rem;">
-                            <span class="badge bg-success me-1">2</span> Unggah File Template
+                            <span class="badge bg-danger me-1">2</span> Unggah File Template
                         </h6>
                         <div class="alert alert-warning py-2 small mb-3 border-0">
                             <i class="fa-solid fa-circle-info me-1"></i> Pastikan file yang diunggah berekstensi <b>.xlsx</b> atau <b>.csv</b>.
@@ -799,21 +718,21 @@
                             <label class="form-label text-muted" style="font-size: 0.75rem; font-weight:bold;">KATEGORI FILE YANG DIUNGGAH</label>
                             <select name="category_id" class="form-select form-select-sm" required>
                                 <option value="">-- Pastikan Sama Dengan Template --</option>
-                                @foreach($categories as $cat)
+                                @foreach(\App\Models\MaterialCategory::orderBy('nomor_urut', 'asc')->get() as $cat)
                                     <option value="{{ $cat->id }}">{{ strtoupper($cat->name) }}</option>
                                 @endforeach
                             </select>
                         </div>
 
                         <div class="mb-3">
-                            <input type="file" name="excel_file" class="form-control form-control-sm" accept=".xlsx, .xls, .csv" required>
+                            <input type="file" name="file_excel" class="form-control form-control-sm" accept=".xlsx, .xls, .csv" required>
                         </div>
                     </div>
             </div>
             
             <div class="modal-footer border-0 bg-light py-2 gap-2">
                 <button type="button" class="btn btn-sm btn-light border fw-bold px-3" data-bs-dismiss="modal">Batal</button>
-                <button type="submit" class="btn btn-sm btn-success px-4 fw-bold shadow-sm" style="border-radius: 6px;">
+                <button type="submit" class="btn btn-sm btn-danger px-4 fw-bold shadow-sm" style="border-radius: 6px;">
                     <i class="fa-solid fa-cloud-arrow-up me-1"></i> Mulai Import
                 </button>
             </div>
@@ -831,7 +750,6 @@
         const massActionArea = document.getElementById("massActionArea");
         const selectedCountSpan = document.getElementById("selectedCount");
 
-        // Fungsi untuk mengupdate tampilan tombol hapus massal
         function updateMassActionState() {
             let checkedCount = document.querySelectorAll(".item-checkbox:checked").length;
             selectedCountSpan.textContent = checkedCount;
@@ -842,14 +760,12 @@
                 massActionArea.classList.add("d-none");
             }
 
-            // Sync master checkbox state
-            if(checkAll) {
+            if (checkAll) {
                 checkAll.checked = (checkedCount > 0 && checkedCount === itemCheckboxes.length);
             }
             adjustFrameLayout();
         }
 
-        // Event: Ketika master checkbox di-klik
         if (checkAll) {
             checkAll.addEventListener("change", function() {
                 itemCheckboxes.forEach(cb => cb.checked = this.checked);
@@ -857,17 +773,16 @@
             });
         }
 
-        // Event: Ketika individual checkbox di-klik
         itemCheckboxes.forEach(cb => {
             cb.addEventListener("change", updateMassActionState);
         });
 
         // === SINKRONISASI SCROLLBAR ATAS & TINGGI FRAME OTOMATIS ===
-        const tableFrame = document.getElementById("inboundTableFrame");
-        const mainTable = document.getElementById("inboundMainTable");
+        const tableFrame = document.getElementById("outboundTableFrame");
+        const mainTable = document.getElementById("outboundMainTable");
         const topScrollSync = document.getElementById("topScrollSync");
         const topScrollInner = document.getElementById("topScrollInner");
-        const footerBar = document.getElementById("inboundFooterBar");
+        const footerBar = document.getElementById("outboundFooterBar");
 
         function adjustFrameLayout() {
             if (!tableFrame || !mainTable) return;
@@ -916,7 +831,6 @@
         });
     });
 
-    // Fungsi konfirmasi hapus massal
     function confirmMassDelete() {
         let hasCompleted = false;
         document.querySelectorAll(".item-checkbox:checked").forEach(cb => {
@@ -925,9 +839,9 @@
             }
         });
 
-        let msg = "Apakah Anda yakin ingin MENGHAPUS SEMUA SPPM yang dipilih beserta seluruh riwayat penerimaannya?";
+        let msg = "Apakah Anda yakin ingin MENGHAPUS SEMUA SPPM yang dipilih?";
         if (hasCompleted) {
-            msg += "\n\nPERINGATAN: Terdapat SPPM FINAL yang dipilih. Mengahapusnya akan menghilangkan stok fisik secara permanen!";
+            msg += "\n\nPERINGATAN: Di antara dokumen yang Anda pilih terdapat SPPM FINAL. Menghapusnya akan membatalkan pengeluaran stok dan mengembalikan nomor seri ke gudang!";
         }
 
         if (confirm(msg)) {
@@ -935,16 +849,14 @@
         }
     }
 
-    // Fungsi trigger hapus satuan (menghindari conflict dengan form pembungkus massal)
     function deleteSingle(id, status) {
         let msg = status === 'completed' ? 
-            'Yakin menghapus SPPM Final ini? Seluruh riwayat dan penambahan stok akan dibatalkan.' : 
-            'Yakin menghapus dokumen draft ini?';
+            'Yakin membatalkan SPPM Final ini? Seluruh pemotongan stok & nomor seri akan dikembalikan ke gudang secara utuh.' : 
+            'Yakin menghapus draft ini?';
         
         if (confirm(msg)) {
             let form = document.getElementById('singleDeleteForm');
-            // Ganti base route sesuai dengan route delete pada web.php Anda
-            form.action = '/inbound/' + id; 
+            form.action = '/outbounds/' + id;
             form.submit();
         }
     }
