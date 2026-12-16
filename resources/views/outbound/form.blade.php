@@ -693,7 +693,7 @@
                         const hasCode = (mat.code && mat.code !== '' && mat.code !== '-');
                         const isPasang = String(mat.satuan || '').trim().toUpperCase() === 'PASANG';
                         const multiplier = isPasang ? 2 : 1;
-                        const allowDouble = (mat.allow_double_serial == 1) ? 1 : 0;
+                        const allowDouble = (mat.tanpa_prefix == 1) ? 1 : 0;
                         let codeHtml = hasCode ? `<div class="text-muted fw-bold mt-0.5" style="font-size: ${isParent ? '0.8rem' : '0.7rem'};">KODE : ${mat.code}</div>` : '';
                         
                         let stocksData = mat.stocks || mat.fifo_queue || [];

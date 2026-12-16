@@ -226,12 +226,12 @@ class StockController extends Controller
 
     /**
      * Helper Privat untuk Sinkronisasi StockBuku per Material
-     * Mendukung Jalur A (allow_double_serial = 0) & Jalur B (allow_double_serial = 1 / kunci per in_stock_id)
+     * Mendukung Jalur A (tanpa_prefix = 0) & Jalur B (tanpa_prefix = 1 / kunci per in_stock_id)
      */
     private function executeSyncBuku($materialId)
     {
         $material = Material::where('pakai_seri', 1)->findOrFail($materialId);
-        $allowDoubleSerial = (int) ($material->allow_double_serial ?? 0) === 1;
+        $isTanpaPrefix = (int) ($material->tanpa_prefix ?? 0) === 1;
 
         $inStocks = InStock::with('log.sppm.warehouse')
             ->where('material_id', $materialId)
@@ -267,7 +267,7 @@ class StockController extends Controller
                 foreach ($inStocks as $in) {
                     if (!$in->serial_start || !$in->serial_end) continue;
 
-                    if ($allowDoubleSerial) {
+                    if ($isTanpaPrefix) {
                         // Jalur B: Jika in_stock_id tercatat pada OutStock, kunci pencocokan hanya ke batch masuk tersebut
                         if (!is_null($targetInStockId)) {
                             if ((int) $in->id !== $targetInStockId) continue;

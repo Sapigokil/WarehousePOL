@@ -307,8 +307,8 @@ class InboundController extends Controller
                         $realRanges = $sppmRanges;
                     }
 
-                    // Cek Overlap di Database InStock hanya jika allow_double_serial == 0
-                    if ((int) ($mat->allow_double_serial ?? 0) === 0) {
+                    // Cek Overlap di Database InStock hanya jika tanpa_prefix == 0
+                    if ((int) ($mat->tanpa_prefix ?? 0) === 0) {
                         foreach ($realRanges as $rng) {
                             $isOverlap = InStock::where('material_id', $matId)
                                 ->where('serial_prefix', $rng['prefix'])
@@ -541,8 +541,8 @@ class InboundController extends Controller
                         $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap Baru', $serialMultiplier);
                     }
 
-                    // Cek Overlap di Database InStock hanya jika allow_double_serial == 0
-                    if ((int) ($mat->allow_double_serial ?? 0) === 0) {
+                    // Cek Overlap di Database InStock hanya jika tanpa_prefix == 0
+                    if ((int) ($mat->tanpa_prefix ?? 0) === 0) {
                         foreach ($realRanges as $rng) {
                             $overlapQuery = InStock::where('material_id', $matId)
                                 ->where('serial_prefix', $rng['prefix'])

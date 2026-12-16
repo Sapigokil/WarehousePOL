@@ -99,7 +99,7 @@ class OutboundController extends Controller
 
     /**
      * Fungsi Helper Privat untuk Mendapatkan Antrean Stok Tersedia (Untuk Wizard Frontend)
-     * Mendukung percabangan allow_double_serial (Jalur A: per prefix, Jalur B: per in_stock_id / batch SPPM)
+     * Mendukung percabangan tanpa_prefix (Jalur A: per prefix, Jalur B: per in_stock_id / batch SPPM)
      */
     private function calculateMaterialStock($mat)
     {
@@ -116,7 +116,7 @@ class OutboundController extends Controller
         $mat->current_stock = $totalInDetail - $totalOutDetail;
         $fifoQueue = [];
         $multiplier = $this->getSerialMultiplier($mat);
-        $allowDoubleSerial = (int) ($mat->allow_double_serial ?? 0) === 1;
+        $isTanpaPrefix = (int) ($mat->tanpa_prefix ?? 0) === 1;
 
         // 2. JIKA ADA STOK, DAN BARANG MENGGUNAKAN SERI, KITA RENDER WIZARD-NYA DARI STOK FISIK
         if ($mat->current_stock > 0) {
@@ -171,9 +171,9 @@ class OutboundController extends Controller
                     ];
                 };
 
-                if ($allowDoubleSerial) {
+                if ($isTanpaPrefix) {
                     // ==============================================================
-                    // JALUR B (allow_double_serial = 1):
+                    // JALUR B (tanpa_prefix = 1):
                     // Kalkulasi sisa seri dikunci per masing-masing in_stock_id
                     // ==============================================================
                     foreach ($inStocks as $in) {
@@ -221,7 +221,7 @@ class OutboundController extends Controller
                     }
                 } else {
                     // ==============================================================
-                    // JALUR A (allow_double_serial = 0):
+                    // JALUR A (tanpa_prefix = 0):
                     // Pengelompokan berdasarkan prefix (logika eksisting)
                     // ==============================================================
                     $prefixes = $inStocks->pluck('serial_prefix')->map($normalizePrefix)
@@ -296,10 +296,10 @@ class OutboundController extends Controller
         }
 
         // Urutkan FIFO:
-        // - Jika allow_double_serial aktif: urutkan berdasarkan Tanggal SPPM Masuk terlama, lalu ID batch masuk, lalu seri terkecil
+        // - Jika tanpa_prefix aktif: urutkan berdasarkan Tanggal SPPM Masuk terlama, lalu ID batch masuk, lalu seri terkecil
         // - Jika reguler: urutkan berdasarkan Code (Prefix) dan Seri Terkecil
-        usort($fifoQueue, function ($a, $b) use ($allowDoubleSerial) {
-            if ($allowDoubleSerial) {
+        usort($fifoQueue, function ($a, $b) use ($isTanpaPrefix) {
+            if ($isTanpaPrefix) {
                 $dateA = $a['sppm_date_sort'] ?? '9999-12-31';
                 $dateB = $b['sppm_date_sort'] ?? '9999-12-31';
                 if ($dateA !== $dateB) {
@@ -453,7 +453,7 @@ class OutboundController extends Controller
         if ($latestSppm) {
             $parts = explode('/', $latestSppm->sppm_no);
             if (isset($parts[1]) && is_numeric($parts[1])) {
-                $nextNumber = (int) $parts[1] + 1;
+                $nextNumber = (int)$parts[1] + 1;
             }
         }
 
