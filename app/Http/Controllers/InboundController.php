@@ -40,12 +40,25 @@ class InboundController extends Controller
     }
 
     /**
+     * Menentukan pengali nomor seri berdasarkan satuan materiil (PASANG = 2 seri per 1 unit)
+     */
+    private function getSerialMultiplier(?Material $material): int
+    {
+        if (!$material || is_null($material->satuan)) {
+            return 1;
+        }
+
+        return strtoupper(trim((string) $material->satuan)) === 'PASANG' ? 2 : 1;
+    }
+
+    /**
      * Helper Parsing & Validasi Ketat Multi Rentang Seri per Item
      */
-    private function parseAndValidateSerialRanges(array $rawRanges, int $expectedQty, string $materialName, string $contextLabel): array
+    private function parseAndValidateSerialRanges(array $rawRanges, int $expectedQty, string $materialName, string $contextLabel, int $serialMultiplier = 1): array
     {
         $parsed = [];
         $totalSerialQty = 0;
+        $expectedSerialTotal = $expectedQty * $serialMultiplier;
 
         foreach ($rawRanges as $idx => $range) {
             $prefix = isset($range['prefix']) && trim((string) $range['prefix']) !== '' ? strtoupper(trim((string) $range['prefix'])) : null;
@@ -67,7 +80,11 @@ class InboundController extends Controller
                 throw new \InvalidArgumentException("GAGAL! Nomor seri Akhir ({$endStr}) tidak boleh lebih kecil dari Awal ({$startStr}) pada materiil {$materialName} ({$contextLabel}).");
             }
 
-            $rangeQty = ($end - $start) + 1;
+            $rangeSerialCount = ($end - $start) + 1;
+
+            if ($serialMultiplier > 1 && ($rangeSerialCount % $serialMultiplier !== 0)) {
+                throw new \InvalidArgumentException("GAGAL! Rentang seri ke-" . ($idx + 1) . " ({$startStr} - {$endStr}) pada materiil {$materialName} bersatuan PASANG harus berjumlah genap ({$serialMultiplier} nomor seri per 1 pasang), saat ini berjumlah " . number_format($rangeSerialCount, 0, ',', '.') . " seri.");
+            }
 
             foreach ($parsed as $prev) {
                 if ($prev['prefix'] === $prefix && $prev['start'] <= $end && $prev['end'] >= $start) {
@@ -75,23 +92,29 @@ class InboundController extends Controller
                 }
             }
 
+            $unitQty = intdiv($rangeSerialCount, $serialMultiplier);
+
             $parsed[] = [
-                'prefix' => $prefix,
-                'start'  => $start,
-                'end'    => $end,
-                'qty'    => $rangeQty,
+                'prefix'       => $prefix,
+                'start'        => $start,
+                'end'          => $end,
+                'serial_count' => $rangeSerialCount,
+                'qty'          => $unitQty,
             ];
-            $totalSerialQty += $rangeQty;
+            $totalSerialQty += $rangeSerialCount;
         }
 
         if ($expectedQty > 0 && count($parsed) === 0) {
             throw new \InvalidArgumentException("GAGAL! Materiil {$materialName} ({$contextLabel}) memiliki jumlah " . number_format($expectedQty, 0, ',', '.') . " tetapi rentang nomor seri belum diisi.");
         }
 
-        if ($totalSerialQty !== $expectedQty) {
-            $diff = $totalSerialQty - $expectedQty;
+        if ($totalSerialQty !== $expectedSerialTotal) {
+            $diff = $totalSerialQty - $expectedSerialTotal;
             $diffText = $diff > 0 ? "lebih +" . number_format($diff, 0, ',', '.') : "kurang " . number_format($diff, 0, ',', '.');
-            throw new \InvalidArgumentException("DITOLAK! Jumlah rentang seri {$materialName} ({$contextLabel}) adalah " . number_format($totalSerialQty, 0, ',', '.') . ", tidak cocok dengan jumlah barang " . number_format($expectedQty, 0, ',', '.') . " ({$diffText}).");
+            $unitNote = $serialMultiplier > 1
+                ? " (" . number_format($expectedQty, 0, ',', '.') . " PASANG x {$serialMultiplier} seri)"
+                : "";
+            throw new \InvalidArgumentException("DITOLAK! Jumlah rentang seri {$materialName} ({$contextLabel}) adalah " . number_format($totalSerialQty, 0, ',', '.') . " seri, tidak cocok dengan kebutuhan " . number_format($expectedSerialTotal, 0, ',', '.') . " seri{$unitNote} ({$diffText}).");
         }
 
         return $parsed;
@@ -257,6 +280,7 @@ class InboundController extends Controller
 
                 $sppmRanges = [];
                 $realRanges = [];
+                $serialMultiplier = $this->getSerialMultiplier($mat);
 
                 if ($hasTargetInput && $mat && (int) $mat->pakai_seri === 1) {
                     $rawSppmRanges = $item['sppm_serials'] ?? [];
@@ -267,7 +291,7 @@ class InboundController extends Controller
                             'end'    => $item['sppm_serial_end'] ?? null,
                         ]];
                     }
-                    $sppmRanges = $this->parseAndValidateSerialRanges($rawSppmRanges, $targetQty, $matName, 'Seri SPPM');
+                    $sppmRanges = $this->parseAndValidateSerialRanges($rawSppmRanges, $targetQty, $matName, 'Seri SPPM', $serialMultiplier);
 
                     if ($currentMode === 'mode-2') {
                         $rawRealRanges = $item['real_serials'] ?? [];
@@ -278,7 +302,7 @@ class InboundController extends Controller
                                 'end'    => $item['serial_end'] ?? null,
                             ]];
                         }
-                        $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap 1');
+                        $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap 1', $serialMultiplier);
                     } else {
                         $realRanges = $sppmRanges;
                     }
@@ -489,6 +513,7 @@ class InboundController extends Controller
 
                 $sppmRanges = [];
                 $realRanges = [];
+                $serialMultiplier = $this->getSerialMultiplier($mat);
 
                 if ($mat && (int) $mat->pakai_seri === 1) {
                     if ($currentMode === 'mode-1' && $hasTargetInput) {
@@ -500,7 +525,7 @@ class InboundController extends Controller
                                 'end'    => $item['sppm_serial_end'] ?? null,
                             ]];
                         }
-                        $sppmRanges = $this->parseAndValidateSerialRanges($rawSppmRanges, $targetQty, $matName, 'Seri SPPM');
+                        $sppmRanges = $this->parseAndValidateSerialRanges($rawSppmRanges, $targetQty, $matName, 'Seri SPPM', $serialMultiplier);
                         $realRanges = $sppmRanges;
                     } elseif ($currentMode === 'mode-2' && $hasReceivedInput) {
                         $rawRealRanges = $item['real_serials'] ?? [];
@@ -511,7 +536,7 @@ class InboundController extends Controller
                                 'end'    => $item['serial_end'] ?? null,
                             ]];
                         }
-                        $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap Baru');
+                        $realRanges = $this->parseAndValidateSerialRanges($rawRealRanges, $qtyReceived, $matName, 'Seri Masuk Tahap Baru', $serialMultiplier);
                     }
 
                     foreach ($realRanges as $rng) {

@@ -141,12 +141,23 @@
                             return $e >= $s ? ($e - $s) + 1 : 0;
                         };
 
+                        $formatRangeBadge = function($serialCount, $isPasang) {
+                            if ($serialCount <= 0) return '';
+                            if ($isPasang) {
+                                $unitPair = intdiv($serialCount, 2);
+                                return number_format($unitPair, 0, ',', '.') . ' psg (' . number_format($serialCount, 0, ',', '.') . ' seri)';
+                            }
+                            return number_format($serialCount, 0, ',', '.');
+                        };
+
                         $firstBatchLog = $inbound->logs->where('batch_number', 1)->first();
 
-                        $renderSerialColumn = function($detailItem) use ($inbound, $firstBatchLog, $formatSeri, $calcRangeCount) {
+                        $renderSerialColumn = function($detailItem) use ($inbound, $firstBatchLog, $formatSeri, $calcRangeCount, $formatRangeBadge) {
                             if (!$detailItem->material || $detailItem->material->pakai_seri != 1) {
                                 return '<span class="text-muted fst-italic">-</span>';
                             }
+
+                            $isPasang = strtoupper(trim((string) ($detailItem->material->satuan ?? ''))) === 'PASANG';
 
                             $b1Stocks = $firstBatchLog
                                 ? $firstBatchLog->stocks->where('material_id', $detailItem->material_id)
@@ -186,8 +197,9 @@
                                 }
                                 foreach ($sppmRanges as $rng) {
                                     $cnt = $calcRangeCount($rng['start'], $rng['end']);
-                                    $badgeHtml = $cnt > 0
-                                        ? '<span class="badge bg-info bg-opacity-10 text-info border border-info ms-2" style="font-size:0.62rem;">' . number_format($cnt, 0, ',', '.') . '</span>'
+                                    $badgeLabel = $formatRangeBadge($cnt, $isPasang);
+                                    $badgeHtml = $badgeLabel !== ''
+                                        ? '<span class="badge bg-info bg-opacity-10 text-info border border-info ms-2" style="font-size:0.62rem;">' . $badgeLabel . '</span>'
                                         : '';
                                     $html .= '<small class="bg-white border rounded px-2 py-1 d-inline-flex align-items-center justify-content-between">'
                                         . '<span>' . $formatSeri($rng['prefix'], $rng['start'], $rng['end']) . '</span>'
@@ -207,8 +219,9 @@
                                         $batchHtml .= '<small class="text-warning text-dark fw-bold d-block" style="font-size:0.66rem;">Tahap ' . $log->batch_number . ' (' . \Carbon\Carbon::parse($log->receive_date)->format('d/m/Y') . '):</small>';
                                         foreach ($logSerials as $st) {
                                             $cnt = $calcRangeCount($st->serial_start, $st->serial_end);
-                                            $badgeHtml = $cnt > 0
-                                                ? '<span class="badge bg-warning bg-opacity-10 text-dark border border-warning ms-2" style="font-size:0.6rem;">' . number_format($cnt, 0, ',', '.') . '</span>'
+                                            $badgeLabel = $formatRangeBadge($cnt, $isPasang);
+                                            $badgeHtml = $badgeLabel !== ''
+                                                ? '<span class="badge bg-warning bg-opacity-10 text-dark border border-warning ms-2" style="font-size:0.6rem;">' . $badgeLabel . '</span>'
                                                 : '';
                                             $batchHtml .= '<small class="bg-light border rounded px-2 py-0.5 d-flex align-items-center justify-content-between mt-1">'
                                                 . '<span>' . $formatSeri($st->serial_prefix, $st->serial_start, $st->serial_end) . '</span>'

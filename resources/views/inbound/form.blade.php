@@ -241,6 +241,8 @@
                                     $isParent = is_null($detail->material->parent_id);
                                     $hasChildren = $detail->material->children()->count() > 0;
                                     $isJmlx = ($detail->material->jmlxinduk ?? 0) == 1;
+                                    $isPasang = strtoupper(trim((string) ($detail->material->satuan ?? ''))) === 'PASANG';
+                                    $serialMultiplier = $isPasang ? 2 : 1;
 
                                     $batch1Stocks = $firstBatchLog
                                         ? $firstBatchLog->stocks->where('material_id', $detail->material_id)->whereNotNull('serial_start')->values()
@@ -260,7 +262,7 @@
                                         ]];
                                     }
                                 @endphp
-                                <tr class="inbound-item-row" data-index="{{ $index }}" data-name="{{ $detail->material->name }}" data-pakaiseri="{{ $detail->material->pakai_seri ?? 0 }}" data-ismain="{{ $detail->material->ismain ?? 0 }}">
+                                <tr class="inbound-item-row" data-index="{{ $index }}" data-name="{{ $detail->material->name }}" data-satuan="{{ strtoupper(trim((string) ($detail->material->satuan ?? ''))) }}" data-multiplier="{{ $serialMultiplier }}" data-pakaiseri="{{ $detail->material->pakai_seri ?? 0 }}" data-ismain="{{ $detail->material->ismain ?? 0 }}">
                                     <input type="hidden" name="items[{{ $index }}][material_id]" value="{{ $detail->material_id }}">
                                     <input type="hidden" name="items[{{ $index }}][is_linked]" id="is_linked_{{ $index }}" value="{{ $isJmlx ? 1 : 0 }}">
                                     
@@ -279,6 +281,9 @@
                                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                                     <small class="text-muted fw-bold" style="font-size:0.66rem;">
                                                         <i class="fa-solid fa-tags me-1"></i>Seri SPPM:
+                                                        @if($isPasang)
+                                                            <span class="badge bg-info bg-opacity-10 text-info border border-info ms-1" style="font-size:0.56rem;">2 Seri / Pasang</span>
+                                                        @endif
                                                         @if($isFirstSerial)
                                                             <button type="button" class="btn btn-dark py-0 px-1 btn-copy-serial ms-1" style="font-size: 0.58rem; line-height: 1.3;">
                                                                 <i class="fa-solid fa-copy"></i> Copy Semua
@@ -558,6 +563,14 @@
         if(document.activeElement.type === "number"){ document.activeElement.blur(); }
     });
 
+    function getRowSerialMultiplier(index) {
+        const row = itemsContainer.querySelector(`.inbound-item-row[data-index="${index}"]`);
+        if (!row) return 1;
+        const sat = (row.dataset.satuan || '').trim().toUpperCase();
+        if (sat === 'PASANG') return 2;
+        return parseInt(row.dataset.multiplier, 10) || 1;
+    }
+
     function applyVisualFormat(value) {
         let numericVal = String(value).replace(/\D/g, '');
         if (!numericVal) return '';
@@ -632,8 +645,10 @@
             return;
         }
 
-        const expectedQty = parseInt(qtyInput.value) || 0;
-        let usedByOtherRows = 0;
+        const multiplier = getRowSerialMultiplier(index);
+        const expectedUnitQty = parseInt(qtyInput.value) || 0;
+        const expectedSerialTotal = expectedUnitQty * multiplier;
+        let usedSerialsByOtherRows = 0;
 
         listEl.querySelectorAll('.serial-range-row').forEach(row => {
             if (row === targetRow) return;
@@ -643,15 +658,15 @@
                 const sNum = parseInt(sRaw, 10);
                 const eNum = parseInt(eRaw, 10);
                 if (eNum >= sNum) {
-                    usedByOtherRows += (eNum - sNum) + 1;
+                    usedSerialsByOtherRows += (eNum - sNum) + 1;
                 }
             }
         });
 
-        const remainingQty = expectedQty - usedByOtherRows;
-        if (remainingQty > 0) {
+        const remainingSerials = expectedSerialTotal - usedSerialsByOtherRows;
+        if (remainingSerials > 0) {
             const startNum = parseInt(startRaw, 10);
-            const autoEndNum = startNum + remainingQty - 1;
+            const autoEndNum = startNum + remainingSerials - 1;
             endInput.value = applyVisualFormat(autoEndNum);
         }
     }
@@ -661,12 +676,16 @@
         const summaryEl = document.getElementById(`${group}-serial-summary-${index}`);
         const qtyInput = document.getElementById(group === 'sppm' ? `target_${index}` : `received_${index}`);
 
-        if (!listEl || !summaryEl || !qtyInput) return { valid: true, totalSerial: 0, expectedQty: 0 };
+        if (!listEl || !summaryEl || !qtyInput) return { valid: true, totalSerial: 0, expectedSerialTotal: 0, expectedUnitQty: 0, multiplier: 1 };
 
-        const expectedQty = parseInt(qtyInput.value) || 0;
+        const multiplier = getRowSerialMultiplier(index);
+        const expectedUnitQty = parseInt(qtyInput.value) || 0;
+        const expectedSerialTotal = expectedUnitQty * multiplier;
+
         let totalSerial = 0;
         let hasInvalidRange = false;
         let hasIncompleteRange = false;
+        let hasOddPairRange = false;
         let filledCount = 0;
 
         listEl.querySelectorAll('.serial-range-row').forEach(row => {
@@ -704,17 +723,29 @@
                     badge.className = 'sub-range-qty-badge bg-danger text-white border-danger';
                 }
             } else {
-                const subQty = (endNum - startNum) + 1;
-                totalSerial += subQty;
+                const subSerialCount = (endNum - startNum) + 1;
+                totalSerial += subSerialCount;
                 filledCount++;
-                if (badge) {
-                    badge.textContent = fmtNum.format(subQty);
+
+                if (multiplier > 1 && (subSerialCount % multiplier !== 0)) {
+                    hasOddPairRange = true;
+                    if (badge) {
+                        badge.textContent = `${fmtNum.format(subSerialCount)} (Ganjil!)`;
+                        badge.className = 'sub-range-qty-badge bg-danger text-white border-danger';
+                    }
+                } else if (badge) {
+                    if (multiplier > 1) {
+                        const unitPair = Math.floor(subSerialCount / multiplier);
+                        badge.textContent = `${fmtNum.format(unitPair)} psg (${fmtNum.format(subSerialCount)})`;
+                    } else {
+                        badge.textContent = fmtNum.format(subSerialCount);
+                    }
                     badge.className = 'sub-range-qty-badge';
                 }
             }
         });
 
-        const diff = totalSerial - expectedQty;
+        const diff = totalSerial - expectedSerialTotal;
         let statusHtml = '';
         let textClass = 'text-muted';
         let isValid = true;
@@ -727,11 +758,15 @@
             textClass = 'text-warning text-dark';
             statusHtml = `<span class="badge bg-warning text-dark" style="font-size:0.62rem;">Rentang Belum Lengkap</span>`;
             isValid = false;
-        } else if (expectedQty === 0 && filledCount === 0) {
+        } else if (hasOddPairRange) {
+            textClass = 'text-danger';
+            statusHtml = `<span class="badge bg-danger" style="font-size:0.62rem;">Harus Kelipatan 2</span>`;
+            isValid = false;
+        } else if (expectedSerialTotal === 0 && filledCount === 0) {
             textClass = 'text-muted';
             statusHtml = `<span class="badge bg-secondary" style="font-size:0.62rem;">Kosong (0)</span>`;
             isValid = true;
-        } else if (diff === 0 && expectedQty > 0) {
+        } else if (diff === 0 && expectedSerialTotal > 0) {
             textClass = 'text-success';
             statusHtml = `<span class="badge bg-success" style="font-size:0.62rem;"><i class="fa-solid fa-check me-1"></i>Cocok</span>`;
             isValid = true;
@@ -742,12 +777,13 @@
             isValid = false;
         }
 
+        const pairNote = multiplier > 1 ? ` (${fmtNum.format(expectedUnitQty)} psg)` : '';
         summaryEl.innerHTML = `
-            <span class="${textClass}">Total Seri: ${fmtNum.format(totalSerial)} / ${fmtNum.format(expectedQty)}</span>
+            <span class="${textClass}">Total Seri: ${fmtNum.format(totalSerial)} / ${fmtNum.format(expectedSerialTotal)}${pairNote}</span>
             ${statusHtml}
         `;
 
-        return { valid: isValid, totalSerial, expectedQty, diff };
+        return { valid: isValid, totalSerial, expectedSerialTotal, expectedUnitQty, multiplier, diff, hasOddPairRange };
     }
 
     function calculateRowValues(index) {
@@ -998,6 +1034,9 @@
             const firstBox = itemsContainer.querySelector('.serial-box-wrapper[data-serial-group="sppm"]');
             if (!firstBox) return;
 
+            const sourceIdx = firstBox.dataset.index;
+            const sourceMultiplier = getRowSerialMultiplier(sourceIdx);
+
             const sourceRanges = [];
             firstBox.querySelectorAll('.serial-range-row').forEach(r => {
                 const endVal = r.querySelector('.serial-end-input')?.value || '';
@@ -1011,11 +1050,33 @@
 
             itemsContainer.querySelectorAll('.serial-box-wrapper[data-serial-group="sppm"]').forEach(targetBox => {
                 const targetIdx = targetBox.dataset.index;
+                if (targetIdx === sourceIdx) return;
+
+                const targetMultiplier = getRowSerialMultiplier(targetIdx);
+                const targetQtyInput = document.getElementById(`target_${targetIdx}`);
+                const targetQty = targetQtyInput ? (parseInt(targetQtyInput.value) || 0) : 0;
                 const listEl = document.getElementById(`sppm-ranges-list-${targetIdx}`);
+
                 if (listEl) {
-                    listEl.innerHTML = sourceRanges.map((rng, rIdx) =>
-                        createSerialRangeRowHtml(targetIdx, 'sppm', rIdx, rng.prefix, rng.start, rng.end, rng.isManualEnd)
-                    ).join('');
+                    const sameMultiplier = (sourceMultiplier === targetMultiplier);
+                    listEl.innerHTML = sourceRanges.map((rng, rIdx) => {
+                        const useAutoEnd = (!sameMultiplier && targetQty > 0);
+                        return createSerialRangeRowHtml(
+                            targetIdx,
+                            'sppm',
+                            rIdx,
+                            rng.prefix,
+                            rng.start,
+                            useAutoEnd ? '' : rng.end,
+                            useAutoEnd ? false : rng.isManualEnd
+                        );
+                    }).join('');
+
+                    if (!sameMultiplier && targetQty > 0) {
+                        listEl.querySelectorAll('.serial-range-row').forEach(row => {
+                            autoFillEndSerial(row, targetIdx, 'sppm');
+                        });
+                    }
                     evaluateSerialGroup(targetIdx, 'sppm');
                 }
             });
@@ -1085,13 +1146,21 @@
                 if (pakaiSeri) {
                     const sppmCheck = evaluateSerialGroup(idx, 'sppm');
                     if (!sppmCheck.valid) {
-                        errors.push(`${matName} (Seri SPPM): Total seri (${fmtNum.format(sppmCheck.totalSerial)}) tidak cocok dengan jumlah barang (${fmtNum.format(sppmCheck.expectedQty)}).`);
+                        if (sppmCheck.hasOddPairRange) {
+                            errors.push(`${matName} (Seri SPPM): Materiil bersatuan PASANG wajib memiliki jumlah seri genap (kelipatan 2) pada setiap rentangnya.`);
+                        } else {
+                            errors.push(`${matName} (Seri SPPM): Total seri (${fmtNum.format(sppmCheck.totalSerial)}) tidak cocok dengan kebutuhan seri (${fmtNum.format(sppmCheck.expectedSerialTotal)}).`);
+                        }
                     }
 
                     if (currentMode === 'mode-2') {
                         const realCheck = evaluateSerialGroup(idx, 'real');
                         if (!realCheck.valid) {
-                            errors.push(`${matName} (Seri Masuk): Total seri (${fmtNum.format(realCheck.totalSerial)}) tidak cocok dengan jumlah diterima (${fmtNum.format(realCheck.expectedQty)}).`);
+                            if (realCheck.hasOddPairRange) {
+                                errors.push(`${matName} (Seri Masuk): Materiil bersatuan PASANG wajib memiliki jumlah seri genap (kelipatan 2) pada setiap rentangnya.`);
+                            } else {
+                                errors.push(`${matName} (Seri Masuk): Total seri (${fmtNum.format(realCheck.totalSerial)}) tidak cocok dengan kebutuhan seri diterima (${fmtNum.format(realCheck.expectedSerialTotal)}).`);
+                            }
                         }
                     }
                 }
@@ -1132,6 +1201,7 @@
                     function buildRow(mat, gIndex, noText, isParent) {
                         const hasChildren = mat.children && mat.children.length > 0;
                         const hasCode = (mat.code && mat.code !== '' && mat.code !== '-');
+                        const isPasang = String(mat.satuan || '').trim().toUpperCase() === 'PASANG';
                         let codeHtml = hasCode ? `<div class="text-muted fw-bold mt-0.5" style="font-size: ${isParent ? '0.78rem' : '0.7rem'};">KODE : ${mat.code}</div>` : '';
 
                         let sppmSerialHtml = '';
@@ -1139,6 +1209,7 @@
 
                         if(!(isParent && hasChildren) && mat.pakai_seri == 1) {
                             let copyBtnHtml = '';
+                            let pairBadgeHtml = isPasang ? `<span class="badge bg-info bg-opacity-10 text-info border border-info ms-1" style="font-size:0.56rem;">2 Seri / Pasang</span>` : '';
                             if (!firstSerialRendered) {
                                 copyBtnHtml = `<button type="button" class="btn btn-dark py-0 px-1 btn-copy-serial ms-1" style="font-size: 0.58rem; line-height: 1.3;"><i class="fa-solid fa-copy"></i> Copy Semua</button>`;
                                 firstSerialRendered = true;
@@ -1147,7 +1218,7 @@
                             <div class="serial-box-wrapper" data-serial-group="sppm" data-index="${gIndex}">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <small class="text-muted fw-bold" style="font-size:0.66rem;">
-                                        <i class="fa-solid fa-tags me-1"></i>Seri SPPM: ${copyBtnHtml}
+                                        <i class="fa-solid fa-tags me-1"></i>Seri SPPM:${pairBadgeHtml}${copyBtnHtml}
                                     </small>
                                     <button type="button" class="btn btn-outline-primary py-0 px-1 btn-add-serial-range" data-group="sppm" data-index="${gIndex}" style="font-size: 0.62rem; line-height: 1.3;">
                                         <i class="fa-solid fa-plus"></i> Rentang
@@ -1277,10 +1348,13 @@
                     let parentNo = 1;
 
                     materials.forEach((material) => {
+                        const matSatuan = String(material.satuan || '').trim().toUpperCase();
                         let row = document.createElement('tr');
                         row.className = 'inbound-item-row';
                         row.dataset.index = globalIndex;
                         row.dataset.name = material.name;
+                        row.dataset.satuan = matSatuan;
+                        row.dataset.multiplier = matSatuan === 'PASANG' ? '2' : '1';
                         row.dataset.pakaiseri = material.pakai_seri || 0;
                         row.dataset.ismain = material.ismain || 0;
 
@@ -1291,10 +1365,13 @@
 
                         if (material.children && material.children.length > 0) {
                             material.children.forEach(child => {
+                                const childSatuan = String(child.satuan || '').trim().toUpperCase();
                                 let childRow = document.createElement('tr');
                                 childRow.className = 'inbound-item-row';
                                 childRow.dataset.index = globalIndex;
                                 childRow.dataset.name = child.name;
+                                childRow.dataset.satuan = childSatuan;
+                                childRow.dataset.multiplier = childSatuan === 'PASANG' ? '2' : '1';
                                 childRow.dataset.pakaiseri = child.pakai_seri || 0;
                                 childRow.dataset.ismain = child.ismain || 0;
 
