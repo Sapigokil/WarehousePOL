@@ -333,7 +333,7 @@
                         <span class="text-muted small">Materiil:</span>
                         <strong id="wizard-mat-name" class="d-block text-dark"></strong>
                         <span id="wizard-pair-note" class="badge bg-info bg-opacity-10 text-info border border-info mt-1 d-none" style="font-size: 0.7rem;">1 Pasang = 2 Nomor Seri</span>
-                        <span id="wizard-double-note" class="badge bg-warning bg-opacity-10 text-dark border border-warning mt-1 d-none" style="font-size: 0.7rem;"><i class="fa-solid fa-layer-group me-1"></i>Seri Reset / Multi-Batch SPPM</span>
+                        <span id="wizard-double-note" class="badge bg-warning bg-opacity-10 text-dark border border-warning mt-1 d-none" style="font-size: 0.7rem;"><i class="fa-solid fa-layer-group me-1"></i>Seri Ganda / Multi-Batch SPPM</span>
                     </div>
                     <div class="text-end"><span class="text-muted small">Target Qty Keluar:</span> <strong id="wizard-target-qty" class="d-block text-danger fs-5">0</strong></div>
                 </div>
@@ -718,7 +718,7 @@
                             : '';
 
                         let doubleBadgeHtml = (mat.pakai_seri == 1 && allowDouble === 1 && !(isParent && hasChildren))
-                            ? `<span class="badge bg-warning bg-opacity-10 text-dark border border-warning ms-1" style="font-size:0.58rem;" title="Nomor seri dapat berulang antar SPPM masuk">Seri Reset</span>`
+                            ? `<span class="badge bg-warning bg-opacity-10 text-dark border border-warning ms-1" style="font-size:0.58rem;" title="Nomor seri dapat berulang antar SPPM masuk">Seri Ganda</span>`
                             : '';
 
                         let serialInputHtml = '';
