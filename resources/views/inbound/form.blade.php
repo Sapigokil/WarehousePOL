@@ -736,7 +736,7 @@
                 } else if (badge) {
                     if (multiplier > 1) {
                         const unitPair = Math.floor(subSerialCount / multiplier);
-                        badge.textContent = `${fmtNum.format(unitPair)} psg (${fmtNum.format(subSerialCount)})`;
+                        badge.textContent = `${fmtNum.format(subSerialCount)}`;
                     } else {
                         badge.textContent = fmtNum.format(subSerialCount);
                     }
