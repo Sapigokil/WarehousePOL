@@ -115,7 +115,7 @@
     .option-box:hover { border-color: #cbd5e1; background-color: #f8fafc; }
     .option-box.active { border-color: var(--primary-color); background-color: rgba(var(--primary-color-rgb), 0.05); }
     
-    .table-variants { min-width: 850px; }
+    .table-variants { min-width: 920px; }
     .table-variants th { font-size: 0.75rem; color: #64748b; font-weight: 700; vertical-align: middle; background-color: #f8fafc;}
     .table-variants td { vertical-align: middle; }
 </style>
@@ -245,6 +245,9 @@
                         <span class="text-muted" style="font-size: 0.75rem;">Kelompok Induk</span>
                     @elseif($material->pakai_seri)
                         <span class="badge bg-success shadow-sm px-2 py-0.5" style="font-size: 0.75rem;"><i class="fa-solid fa-arrow-down-1-9 me-1"></i>Seri</span>
+                        @if($material->tanpa_prefix)
+                            <span class="badge bg-warning text-dark border px-2 py-0.5 d-inline-block mt-1" style="font-size: 0.68rem;">Tanpa Prefix</span>
+                        @endif
                     @else
                         <span class="text-muted" style="font-size: 0.75rem;">Tanpa Seri</span>
                     @endif
@@ -286,6 +289,9 @@
                                         <td width="15%" class="text-center">
                                             @if($child->pakai_seri)
                                                 <span class="badge bg-success bg-opacity-10 text-success border border-success px-2 py-0.5" style="font-size: 0.7rem;">Seri</span>
+                                                @if($child->tanpa_prefix)
+                                                    <span class="badge bg-warning text-dark border px-2 py-0.5 d-inline-block mt-1" style="font-size: 0.65rem;">Tanpa Prefix</span>
+                                                @endif
                                             @else
                                                 <span class="text-muted" style="font-size: 0.7rem;">Tanpa Seri</span>
                                             @endif
@@ -389,15 +395,6 @@
                                     </div>
                                 </div>
 
-                                <!-- TAMBAHAN RATE_USAGE (RATA-RATA PENGGUNAAN PER BULAN) -->
-                                {{-- <div class="col-md-4 mb-3">
-                                    <label class="form-label modal-label" for="edit_rate_usage_{{ $material->id }}">Penggunaan / Bulan</label>
-                                    <div class="input-group">
-                                        <input type="number" class="form-control" name="rate_usage" id="edit_rate_usage_{{ $material->id }}" value="{{ old('rate_usage', $material->rate_usage ?? 0) }}" min="0" placeholder="0">
-                                        <span class="input-group-text bg-light text-muted" style="font-size: 0.8rem;">/ bln</span>
-                                    </div>
-                                </div> --}}
-
                                 <div class="mb-0">
                                     <label class="form-label modal-label">Keterangan Kelompok</label>
                                     <textarea name="parent_keterangan" class="form-control modal-custom-input" rows="2">{{ old('parent_keterangan', $material->keterangan) }}</textarea>
@@ -413,19 +410,19 @@
                                 <table class="table table-bordered mb-0 table-variants">
                                     <thead class="bg-light">
                                         <tr>
-                                            <!-- PENYESUAIAN LEBAR KOLOM (TOTAL 100%) -->
-                                            <th width="28%">Nama Varian / Jenis</th>
-                                            <th width="12%">Satuan</th>
-                                            <th width="12%">Min. Stok</th>
-                                            <th width="14%">Penggunaan/Bln</th>
-                                            <th width="12%">Lacak Seri?</th>
-                                            <th width="12%">Harga?</th>
-                                            <th width="10%" class="text-center">Hapus</th>
+                                            <th width="25%">Nama Varian / Jenis</th>
+                                            <th width="11%">Satuan</th>
+                                            <th width="11%">Min. Stok</th>
+                                            <th width="13%">Penggunaan/Bln</th>
+                                            <th width="11%">Lacak Seri?</th>
+                                            <th width="11%" class="text-center">Tanpa Prefix</th>
+                                            <th width="10%">Harga?</th>
+                                            <th width="8%" class="text-center">Hapus</th>
                                         </tr>
                                     </thead>
                                     <tbody id="edit-variant-container-{{ $material->id }}">
                                         @foreach($material->children as $index => $child)
-                                        <tr>
+                                        <tr class="variant-row">
                                             <input type="hidden" name="variants[{{ $index }}][id]" value="{{ $child->id }}">
                                             <td>
                                                 <div class="d-flex align-items-center">
@@ -446,17 +443,18 @@
                                                 </select>
                                             </td>
                                             <td><input type="number" name="variants[{{ $index }}][minimal_stok]" class="form-control form-control-sm" value="{{ $child->minimal_stok }}" min="0" required></td>
-                                            
-                                            <!-- TAMBAHAN INPUT RATE_USAGE VARIAN (FORM EDIT) -->
                                             <td><input type="number" name="variants[{{ $index }}][rate_usage]" class="form-control form-control-sm" value="{{ $child->rate_usage ?? 0 }}" min="0" placeholder="0" required></td>
-
                                             <td>
-                                                <select name="variants[{{ $index }}][pakai_seri]" class="form-select form-select-sm" required>
+                                                <select name="variants[{{ $index }}][pakai_seri]" class="form-select form-select-sm variant-pakai-seri" required>
                                                     <option value="0" {{ $child->pakai_seri == 0 ? 'selected' : '' }}>TIDAK</option>
                                                     <option value="1" {{ $child->pakai_seri == 1 ? 'selected' : '' }}>YA</option>
                                                 </select>
                                             </td>
-                                            <!-- TAMBAHAN IS_HARGA CHILD DI FORM EDIT -->
+                                            <td class="text-center">
+                                                <div class="form-check d-flex justify-content-center m-0">
+                                                    <input class="form-check-input variant-tanpa-prefix" type="checkbox" name="variants[{{ $index }}][tanpa_prefix]" value="1" {{ $child->tanpa_prefix == 1 ? 'checked' : '' }} {{ $child->pakai_seri == 0 ? 'disabled' : '' }}>
+                                                </div>
+                                            </td>
                                             <td>
                                                 <select name="variants[{{ $index }}][is_harga]" class="form-select form-select-sm" required>
                                                     <option value="0" {{ $child->is_harga == 0 ? 'selected' : '' }}>TDK</option>
@@ -517,10 +515,16 @@
                                 </div>
                                 <div class="col-md-4 mb-3">
                                     <label class="form-label modal-label">Lacak Nomor Seri?</label>
-                                    <select name="pakai_seri" class="form-select modal-custom-input" required>
+                                    <select name="pakai_seri" class="form-select modal-custom-input select-pakai-seri" data-target="#wrap_tanpa_prefix_edit_{{ $material->id }}" required>
                                         <option value="0" {{ $material->pakai_seri == 0 ? 'selected' : '' }}>TIDAK</option>
                                         <option value="1" {{ $material->pakai_seri == 1 ? 'selected' : '' }}>YA</option>
                                     </select>
+                                    <div class="form-check mt-2" id="wrap_tanpa_prefix_edit_{{ $material->id }}" style="{{ $material->pakai_seri == 1 ? '' : 'display: none;' }}">
+                                        <input class="form-check-input check-tanpa-prefix" type="checkbox" name="tanpa_prefix" id="edit_tanpa_prefix_{{ $material->id }}" value="1" {{ $material->tanpa_prefix == 1 ? 'checked' : '' }}>
+                                        <label class="form-check-label small fw-semibold text-dark" for="edit_tanpa_prefix_{{ $material->id }}">
+                                            Tanpa Prefix
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
 
@@ -681,10 +685,16 @@
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label class="form-label modal-label">Lacak Nomor Seri?</label>
-                                <select name="pakai_seri" id="seri_tunggal" class="form-select modal-custom-input">
+                                <select name="pakai_seri" id="seri_tunggal" class="form-select modal-custom-input select-pakai-seri" data-target="#wrap_tanpa_prefix_add">
                                     <option value="0" selected>TIDAK</option>
                                     <option value="1">YA</option>
                                 </select>
+                                <div class="form-check mt-2" id="wrap_tanpa_prefix_add" style="display: none;">
+                                    <input class="form-check-input check-tanpa-prefix" type="checkbox" name="tanpa_prefix" id="add_tanpa_prefix" value="1">
+                                    <label class="form-check-label small fw-semibold text-dark" for="add_tanpa_prefix">
+                                        Tanpa Prefix
+                                    </label>
+                                </div>
                             </div>
                         </div>
 
@@ -734,9 +744,9 @@
 
                         <!-- TAMBAHAN RATE_USAGE (RATA-RATA PENGGUNAAN PER BULAN) -->
                         <div class="col-md-4 mb-3">
-                            <label class="form-label modal-label" for="edit_rate_usage_{{ $material->id }}">Penggunaan / Bulan</label>
+                            <label class="form-label modal-label" for="add_rate_usage">Penggunaan / Bulan</label>
                             <div class="input-group">
-                                <input type="number" class="form-control" name="rate_usage" id="edit_rate_usage_{{ $material->id }}" value="{{ old('rate_usage', $material->rate_usage ?? 0) }}" min="0" placeholder="0">
+                                <input type="number" class="form-control" name="rate_usage" id="add_rate_usage" value="{{ old('rate_usage', 0) }}" min="0" placeholder="0">
                                 <span class="input-group-text bg-light text-muted" style="font-size: 0.8rem;">/ bln</span>
                             </div>
                         </div>
@@ -795,15 +805,6 @@
                                 </div>
                             </div>
 
-                            <!-- TAMBAHAN RATE_USAGE (RATA-RATA PENGGUNAAN PER BULAN) -->
-                            {{-- <div class="col-md-4 mb-3">
-                                <label class="form-label modal-label" for="edit_rate_usage_{{ $material->id }}">Penggunaan / Bulan</label>
-                                <div class="input-group">
-                                    <input type="number" class="form-control" name="rate_usage" id="edit_rate_usage_{{ $material->id }}" value="{{ old('rate_usage', $material->rate_usage ?? 0) }}" min="0" placeholder="0">
-                                    <span class="input-group-text bg-light text-muted" style="font-size: 0.8rem;">/ bln</span>
-                                </div>
-                            </div> --}}
-
                             <div class="mb-0">
                                 <label class="form-label modal-label">Keterangan Kelompok Opsional</label>
                                 <textarea name="parent_keterangan" id="ket_kelompok" class="form-control modal-custom-input" rows="2" placeholder="Catatan kelompok komoditas..." disabled></textarea>
@@ -817,20 +818,20 @@
                         
                         <div class="table-responsive border rounded-3 pb-1">
                             <table class="table table-bordered mb-0 table-variants bg-white">
-                                <bg-light class="bg-light">
+                                <thead class="bg-light">
                                     <tr>
-                                        <!-- PENYESUAIAN LEBAR KOLOM (TOTAL 100%) -->
-                                        <th width="28%">Nama Varian / Jenis</th>
-                                        <th width="12%">Satuan</th>
-                                        <th width="12%">Min. Stok</th>
-                                        <th width="14%">Penggunaan/Bln</th>
-                                        <th width="12%">Lacak Seri?</th>
-                                        <th width="12%">Harga?</th>
-                                        <th width="10%" class="text-center">Hapus</th>
+                                        <th width="25%">Nama Varian / Jenis</th>
+                                        <th width="11%">Satuan</th>
+                                        <th width="11%">Min. Stok</th>
+                                        <th width="13%">Penggunaan/Bln</th>
+                                        <th width="11%">Lacak Seri?</th>
+                                        <th width="11%" class="text-center">Tanpa Prefix</th>
+                                        <th width="10%">Harga?</th>
+                                        <th width="8%" class="text-center">Hapus</th>
                                     </tr>
                                 </thead>
                                 <tbody id="variant-container">
-                                    <tr>
+                                    <tr class="variant-row">
                                         <td><input type="text" name="variants[0][name]" class="form-control form-control-sm" placeholder="Contoh: Warna Hijau" disabled required></td>
                                         <td>
                                             <select name="variants[0][satuan]" class="form-select form-select-sm" disabled required>
@@ -845,15 +846,17 @@
                                             </select>
                                         </td>
                                         <td><input type="number" name="variants[0][minimal_stok]" class="form-control form-control-sm" value="0" min="0" disabled required></td>
-                                        
-                                        <!-- TAMBAHAN KOLOM RATE_USAGE VARIAN -->
                                         <td><input type="number" name="variants[0][rate_usage]" class="form-control form-control-sm" value="0" min="0" placeholder="0" disabled required></td>
-                                        
                                         <td>
-                                            <select name="variants[0][pakai_seri]" class="form-select form-select-sm" disabled required>
+                                            <select name="variants[0][pakai_seri]" class="form-select form-select-sm variant-pakai-seri" disabled required>
                                                 <option value="0" selected>TIDAK</option>
                                                 <option value="1">YA</option>
                                             </select>
+                                        </td>
+                                        <td class="text-center">
+                                            <div class="form-check d-flex justify-content-center m-0">
+                                                <input class="form-check-input variant-tanpa-prefix" type="checkbox" name="variants[0][tanpa_prefix]" value="1" disabled>
+                                            </div>
                                         </td>
                                         <td>
                                             <select name="variants[0][is_harga]" class="form-select form-select-sm" disabled required>
@@ -1012,6 +1015,8 @@
                 document.getElementById('cat_kelompok').disabled = true;
                 document.getElementById('ket_kelompok').disabled = true;
                 document.getElementById('urut_kelompok').disabled = true;
+                document.getElementById('parent_isharga_0').disabled = true;
+                document.getElementById('parent_isharga_1').disabled = true;
                 document.querySelectorAll('#variant-container input, #variant-container select').forEach(el => el.disabled = true);
                 
             } else {
@@ -1030,13 +1035,25 @@
                 document.getElementById('cat_kelompok').disabled = false;
                 document.getElementById('ket_kelompok').disabled = false;
                 document.getElementById('urut_kelompok').disabled = false;
-                document.querySelectorAll('#variant-container input, #variant-container select').forEach(el => el.disabled = false);
+                document.getElementById('parent_isharga_0').disabled = false;
+                document.getElementById('parent_isharga_1').disabled = false;
+                document.querySelectorAll('#variant-container tr.variant-row').forEach(row => {
+                    row.querySelectorAll('input, select').forEach(el => {
+                        if (el.classList.contains('variant-tanpa-prefix')) {
+                            const selSeri = row.querySelector('.variant-pakai-seri');
+                            el.disabled = !selSeri || selSeri.value !== '1';
+                        } else {
+                            el.disabled = false;
+                        }
+                    });
+                });
             }
         });
     });
 
     function addVariantRow() {
         const tr = document.createElement('tr');
+        tr.className = 'variant-row';
         tr.innerHTML = `
             <td><input type="text" name="variants[${variantIndex}][name]" class="form-control form-control-sm" placeholder="Nama varian..." required></td>
             <td>
@@ -1051,14 +1068,19 @@
                     <option value="RIM">RIM</option>
                 </select>
             </td>
-            <td><input type="number" name="variants[${variantIndex}][minimal_stok]" class="form-control form-control-sm" value="0" required></td>
+            <td><input type="number" name="variants[${variantIndex}][minimal_stok]" class="form-control form-control-sm" value="0" min="0" required></td>
+            <td><input type="number" name="variants[${variantIndex}][rate_usage]" class="form-control form-control-sm" value="0" min="0" placeholder="0" required></td>
             <td>
-                <select name="variants[${variantIndex}][pakai_seri]" class="form-select form-select-sm" required>
+                <select name="variants[${variantIndex}][pakai_seri]" class="form-select form-select-sm variant-pakai-seri" required>
                     <option value="0" selected>TIDAK</option>
                     <option value="1">YA</option>
                 </select>
             </td>
-            <!-- TAMBAHAN: Kolom is_harga untuk Baris Tambah Varian Baru -->
+            <td class="text-center">
+                <div class="form-check d-flex justify-content-center m-0">
+                    <input class="form-check-input variant-tanpa-prefix" type="checkbox" name="variants[${variantIndex}][tanpa_prefix]" value="1" disabled>
+                </div>
+            </td>
             <td>
                 <select name="variants[${variantIndex}][is_harga]" class="form-select form-select-sm" required>
                     <option value="0" selected>TDK</option>
@@ -1075,6 +1097,7 @@
         const container = document.getElementById('edit-variant-container-' + parentId);
         const index = Date.now(); 
         const tr = document.createElement('tr');
+        tr.className = 'variant-row';
         tr.innerHTML = `
             <td>
                 <div class="d-flex align-items-center">
@@ -1094,14 +1117,19 @@
                     <option value="RIM">RIM</option>
                 </select>
             </td>
-            <td><input type="number" name="variants[${index}][minimal_stok]" class="form-control form-control-sm" value="0" required></td>
+            <td><input type="number" name="variants[${index}][minimal_stok]" class="form-control form-control-sm" value="0" min="0" required></td>
+            <td><input type="number" name="variants[${index}][rate_usage]" class="form-control form-control-sm" value="0" min="0" placeholder="0" required></td>
             <td>
-                <select name="variants[${index}][pakai_seri]" class="form-select form-select-sm" required>
+                <select name="variants[${index}][pakai_seri]" class="form-select form-select-sm variant-pakai-seri" required>
                     <option value="0" selected>TIDAK</option>
                     <option value="1">YA</option>
                 </select>
             </td>
-            <!-- TAMBAHAN: Kolom is_harga untuk Baris Edit Varian Baru -->
+            <td class="text-center">
+                <div class="form-check d-flex justify-content-center m-0">
+                    <input class="form-check-input variant-tanpa-prefix" type="checkbox" name="variants[${index}][tanpa_prefix]" value="1" disabled>
+                </div>
+            </td>
             <td>
                 <select name="variants[${index}][is_harga]" class="form-select form-select-sm" required>
                     <option value="0" selected>TDK</option>
@@ -1113,23 +1141,46 @@
         container.appendChild(tr);
     }
 
-    // Script Penanganan Tampil / Sembunyikan 'Jumlah Mengikuti Induk'
+    // Script Penanganan Tampil / Sembunyikan 'Jumlah Mengikuti Induk' & 'Tanpa Prefix'
     document.addEventListener('change', function(e) {
         if (e.target.matches('.radio-ismain')) {
-            // Mencari container baris (.custom-attribute-row) tempat radio ini berada
             let container = e.target.closest('.custom-attribute-row');
             if(container) {
                 let wrapperJmlx = container.querySelector('.wrapper-jmlxinduk');
                 let radioJmlxTidak = container.querySelector('.radio-jmlxinduk[value="0"]');
                 
                 if (e.target.value === '1') {
-                    // Jika Material Utama = Ya, sembunyikan kolom "Jumlah Mengikuti Induk"
                     wrapperJmlx.style.display = 'none';
-                    // Paksa value-nya menjadi Tidak (0)
                     if (radioJmlxTidak) radioJmlxTidak.checked = true;
                 } else {
-                    // Jika Material Utama = Tidak, tampilkan kembali
                     wrapperJmlx.style.display = 'block';
+                }
+            }
+        }
+
+        if (e.target.matches('.select-pakai-seri')) {
+            const targetSelector = e.target.getAttribute('data-target');
+            const wrap = targetSelector ? document.querySelector(targetSelector) : null;
+            if (wrap) {
+                const cb = wrap.querySelector('.check-tanpa-prefix');
+                if (e.target.value === '1') {
+                    wrap.style.display = 'block';
+                } else {
+                    wrap.style.display = 'none';
+                    if (cb) cb.checked = false;
+                }
+            }
+        }
+
+        if (e.target.matches('.variant-pakai-seri')) {
+            const row = e.target.closest('tr');
+            const cb = row ? row.querySelector('.variant-tanpa-prefix') : null;
+            if (cb) {
+                if (e.target.value === '1') {
+                    cb.disabled = false;
+                } else {
+                    cb.checked = false;
+                    cb.disabled = true;
                 }
             }
         }

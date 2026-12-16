@@ -20,6 +20,7 @@ class Material extends Model
         'rate_usage',
         'minimal_stok',
         'pakai_seri',
+        'tanpa_prefix',
         'ismain',
         'is_harga',
         'jmlxinduk',

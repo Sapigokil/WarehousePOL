@@ -60,6 +60,7 @@ class MaterialController extends Controller
             'minimal_stok'         => 'nullable|numeric',
             'rate_usage'           => 'nullable|integer|min:0',
             'pakai_seri'           => 'nullable|boolean',
+            'tanpa_prefix'         => 'nullable|boolean',
             'ismain'               => 'nullable|integer|in:0,1',
             'jmlxinduk'            => 'nullable|integer|in:0,1',
             'keterangan'           => 'nullable|string',
@@ -73,6 +74,7 @@ class MaterialController extends Controller
             $validated['ismain'] = $request->input('ismain', 0);
             $validated['jmlxinduk'] = ($validated['ismain'] == 1) ? 0 : $request->input('jmlxinduk', 0);
             $validated['pakai_seri'] = $request->input('pakai_seri') == 1 ? 1 : 0;
+            $validated['tanpa_prefix'] = ($validated['pakai_seri'] == 1 && $request->input('tanpa_prefix') == 1) ? 1 : 0;
             $validated['is_harga'] = $request->input('is_harga') == 1 ? 1 : 0;
             $validated['rate_usage'] = $request->input('rate_usage', 0) ?? 0;
             
@@ -110,6 +112,7 @@ class MaterialController extends Controller
                     'ismain'               => 0,
                     'jmlxinduk'            => 0,
                     'pakai_seri'           => 0,
+                    'tanpa_prefix'         => 0,
                     'rate_usage'           => $request->input('parent_rate_usage', 0) ?? 0,
                 ];
 
@@ -126,6 +129,9 @@ class MaterialController extends Controller
                 $childUrut = 1;
                 
                 foreach ($request->variants as $variant) {
+                    $pakaiSeri = isset($variant['pakai_seri']) && $variant['pakai_seri'] == 1 ? 1 : 0;
+                    $tanpaPrefix = ($pakaiSeri == 1 && isset($variant['tanpa_prefix']) && $variant['tanpa_prefix'] == 1) ? 1 : 0;
+
                     Material::create([
                         'parent_id'            => $parentMaterial->id,
                         'name'                 => $variant['name'],
@@ -135,7 +141,8 @@ class MaterialController extends Controller
                         'satuan'               => $variant['satuan'] ?? '-',
                         'minimal_stok'         => $variant['minimal_stok'] ?? 0,
                         'rate_usage'           => $variant['rate_usage'] ?? 0,
-                        'pakai_seri'           => isset($variant['pakai_seri']) && $variant['pakai_seri'] == 1 ? 1 : 0,
+                        'pakai_seri'           => $pakaiSeri,
+                        'tanpa_prefix'         => $tanpaPrefix,
                         'is_harga'             => isset($variant['is_harga']) && $variant['is_harga'] == 1 ? 1 : 0,
                         'ismain'               => 0,
                         'jmlxinduk'            => 0,
@@ -167,6 +174,7 @@ class MaterialController extends Controller
             'minimal_stok'         => 'nullable|numeric',
             'rate_usage'           => 'nullable|integer|min:0',
             'pakai_seri'           => 'nullable|boolean',
+            'tanpa_prefix'         => 'nullable|boolean',
             'ismain'               => 'nullable|integer|in:0,1',
             'jmlxinduk'            => 'nullable|integer|in:0,1',
             'keterangan'           => 'nullable|string',
@@ -193,6 +201,7 @@ class MaterialController extends Controller
         }
 
         $validated['pakai_seri'] = $request->input('pakai_seri') == 1 ? 1 : 0;
+        $validated['tanpa_prefix'] = ($validated['pakai_seri'] == 1 && $request->input('tanpa_prefix') == 1) ? 1 : 0;
         $validated['is_harga'] = $request->input('is_harga') == 1 ? 1 : 0; 
         $validated['rate_usage'] = $request->input('rate_usage', 0) ?? 0;
         

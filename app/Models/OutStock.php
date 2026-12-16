@@ -13,6 +13,7 @@ class OutStock extends Model
     protected $fillable = [
         'out_log_id',
         'material_id',
+        'in_stock_id',
         'qty_keluar',
         'prefix',
         'seri_awal',
@@ -27,5 +28,10 @@ class OutStock extends Model
     public function material(): BelongsTo
     {
         return $this->belongsTo(Material::class, 'material_id');
+    }
+
+    public function inStock(): BelongsTo
+    {
+        return $this->belongsTo(InStock::class, 'in_stock_id');
     }
 }
