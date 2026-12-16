@@ -134,6 +134,8 @@
                                 return '<span class="text-muted fst-italic small">Belum terpotong (Draft)</span>';
                             }
 
+                            $isPasang = strtoupper(trim((string) ($detailItem->material->satuan ?? ''))) === 'PASANG';
+
                             $serialStocks = $allOutStocks->where('material_id', $detailItem->material_id)
                                 ->filter(fn($st) => !is_null($st->seri_awal) || !is_null($st->seri_akhir))
                                 ->values();
@@ -144,8 +146,15 @@
 
                             $html = '<div class="d-flex flex-column gap-1">';
                             foreach ($serialStocks as $st) {
+                                $serialCount = (!is_null($st->seri_awal) && !is_null($st->seri_akhir) && $st->seri_akhir >= $st->seri_awal)
+                                    ? ($st->seri_akhir - $st->seri_awal + 1)
+                                    : 0;
+                                $badgeLabel = ($isPasang && $serialCount > 0)
+                                    ? number_format($st->qty_keluar, 0, ',', '.') . ' psg (' . number_format($serialCount, 0, ',', '.') . ' seri)'
+                                    : number_format($st->qty_keluar, 0, ',', '.');
+
                                 $badgeHtml = '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger ms-2" style="font-size:0.62rem;">'
-                                    . number_format($st->qty_keluar, 0, ',', '.')
+                                    . $badgeLabel
                                     . '</span>';
                                 $html .= '<small class="bg-white border rounded px-2 py-1 d-inline-flex align-items-center justify-content-between">'
                                     . '<span>' . $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) . '</span>'

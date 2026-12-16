@@ -36,6 +36,18 @@ class OutboundController extends Controller
     }
 
     /**
+     * Menentukan pengali nomor seri berdasarkan satuan materiil (PASANG = 2 seri per 1 unit)
+     */
+    private function getSerialMultiplier(?Material $material): int
+    {
+        if (!$material || is_null($material->satuan)) {
+            return 1;
+        }
+
+        return strtoupper(trim((string) $material->satuan)) === 'PASANG' ? 2 : 1;
+    }
+
+    /**
      * Fungsi Helper Privat untuk Kalkulasi Set Difference (Ledger)
      */
     private function subtractRanges($ranges, $subtract)
@@ -76,6 +88,7 @@ class OutboundController extends Controller
         // Ini adalah nilai baku/absolut yang akan muncul sebagai total ketersediaan di form
         $mat->current_stock = $totalInDetail - $totalOutDetail;
         $fifoQueue = [];
+        $multiplier = $this->getSerialMultiplier($mat);
 
         // 2. JIKA ADA STOK, DAN BARANG MENGGUNAKAN SERI, KITA RENDER WIZARD-NYA DARI STOK FISIK
         if ($mat->current_stock > 0) {
@@ -124,14 +137,18 @@ class OutboundController extends Controller
                         
                         foreach ($availRanges as $r) {
                             if ($r['start'] <= $r['end']) {
-                                $fifoQueue[] = [
-                                    'id'         => $in->id,
-                                    'qty'        => $r['end'] - $r['start'] + 1,
-                                    'price'      => $in->harga_satuan ?? 0,
-                                    'prefix'     => $prefix,
-                                    'seri_awal'  => $r['start'],
-                                    'seri_akhir' => $r['end']
-                                ];
+                                $serialCount = $r['end'] - $r['start'] + 1;
+                                $unitQty = intdiv($serialCount, $multiplier);
+                                if ($unitQty > 0) {
+                                    $fifoQueue[] = [
+                                        'id'         => $in->id,
+                                        'qty'        => $unitQty,
+                                        'price'      => $in->harga_satuan ?? 0,
+                                        'prefix'     => $prefix,
+                                        'seri_awal'  => $r['start'],
+                                        'seri_akhir' => $r['end']
+                                    ];
+                                }
                             }
                         }
                     }
@@ -150,9 +167,6 @@ class OutboundController extends Controller
         }
 
         // Urutkan FIFO berdasarkan aturan Code (Prefix) dan Seri Terkecil:
-        // 1. Jika ada campuran bercode & tidak bercode -> dahulukan yang bercode.
-        // 2. Jika sama-sama bercode -> dahulukan Code terkecil (I sebelum J), lalu seri terkecil.
-        // 3. Jika sama-sama tidak bercode -> dahulukan seri terkecil.
         usort($fifoQueue, function ($a, $b) {
             $codeA = strtoupper(trim((string) ($a['prefix'] ?? '')));
             $codeB = strtoupper(trim((string) ($b['prefix'] ?? '')));
@@ -356,33 +370,47 @@ class OutboundController extends Controller
                 
                 $hasItems = true;
                 $material = Material::find($item['material_id']);
+                $serialMultiplier = $this->getSerialMultiplier($material);
                 
                 $seriesList = [];
                 $isSerialized = false;
                 
                 if ($material->pakai_seri == 1 && !empty($item['serials'])) {
                     $isSerialized = true;
-                    $totalSeriQty = 0;
+                    $totalUnitFromSeri = 0;
                     
-                    foreach ($item['serials'] as $seriReq) {
+                    foreach ($item['serials'] as $idxSeri => $seriReq) {
                         $pfx = strtoupper(preg_replace('/[^a-zA-Z]/', '', $seriReq['prefix'] ?? ''));
                         $sAw = preg_replace('/[^0-9]/', '', $seriReq['start'] ?? '');
                         $sAk = preg_replace('/[^0-9]/', '', $seriReq['end'] ?? '');
                         
                         if ($sAw !== '' && $sAk !== '') {
-                            $sqty = ((int)$sAk - (int)$sAw) + 1;
+                            $startNum = (int) $sAw;
+                            $endNum = (int) $sAk;
+
+                            if ($endNum < $startNum) {
+                                throw new \Exception("GAGAL! Nomor seri Akhir ({$sAk}) tidak boleh lebih kecil dari Awal ({$sAw}) pada materiil [{$material->name}].");
+                            }
+
+                            $serialCount = ($endNum - $startNum) + 1;
+
+                            if ($serialMultiplier > 1 && ($serialCount % $serialMultiplier !== 0)) {
+                                throw new \Exception("GAGAL! Rentang seri ke-" . ($idxSeri + 1) . " ({$sAw} - {$sAk}) pada materiil [{$material->name}] bersatuan PASANG harus berjumlah genap ({$serialMultiplier} nomor seri per 1 pasang), saat ini berjumlah " . number_format($serialCount, 0, ',', '.') . " seri.");
+                            }
+
+                            $sqty = intdiv($serialCount, $serialMultiplier);
                             $seriesList[] = [
                                 'prefix' => $pfx !== '' ? $pfx : null, 
-                                'awal'   => (int)$sAw, 
-                                'akhir'  => (int)$sAk, 
+                                'awal'   => $startNum, 
+                                'akhir'  => $endNum, 
                                 'qty'    => $sqty
                             ];
-                            $totalSeriQty += $sqty;
+                            $totalUnitFromSeri += $sqty;
                         }
                     }
                     
-                    if ($totalSeriQty > 0) {
-                        $qty = $totalSeriQty;
+                    if ($totalUnitFromSeri > 0) {
+                        $qty = $totalUnitFromSeri;
                     }
                 }
 
@@ -488,15 +516,15 @@ class OutboundController extends Controller
         }
 
         foreach ($request->items as $item) {
-            if (isset($item['target_qty'])) {
+            if (array_key_exists('target_qty', $item)) {
                 $matId = $item['material_id'];
-                $newQty = $item['target_qty'];
+                $newQty = (int) ($item['target_qty'] ?? 0);
                 $oldDetail = $oldDetails->get($matId);
                 
                 $matName = $oldDetail ? $oldDetail->material->name : (Material::find($matId)->name ?? 'Barang');
-                $oldQty = $oldDetail ? $oldDetail->target_qty : 0;
+                $oldQty = $oldDetail ? (int) $oldDetail->target_qty : 0;
                 
-                if ($oldQty != $newQty) {
+                if ($oldQty !== $newQty) {
                     $oldChanges["Jml " . strtoupper($matName)] = $oldQty;
                     $newChanges["Jml " . strtoupper($matName)] = $newQty;
                 }
@@ -555,33 +583,47 @@ class OutboundController extends Controller
                 
                 $hasItems = true;
                 $material = Material::find($item['material_id']);
+                $serialMultiplier = $this->getSerialMultiplier($material);
                 
                 $seriesList = [];
                 $isSerialized = false;
                 
                 if ($material->pakai_seri == 1 && !empty($item['serials'])) {
                     $isSerialized = true;
-                    $totalSeriQty = 0;
+                    $totalUnitFromSeri = 0;
                     
-                    foreach ($item['serials'] as $seriReq) {
+                    foreach ($item['serials'] as $idxSeri => $seriReq) {
                         $pfx = strtoupper(preg_replace('/[^a-zA-Z]/', '', $seriReq['prefix'] ?? ''));
                         $sAw = preg_replace('/[^0-9]/', '', $seriReq['start'] ?? '');
                         $sAk = preg_replace('/[^0-9]/', '', $seriReq['end'] ?? '');
                         
                         if ($sAw !== '' && $sAk !== '') {
-                            $sqty = ((int)$sAk - (int)$sAw) + 1;
+                            $startNum = (int) $sAw;
+                            $endNum = (int) $sAk;
+
+                            if ($endNum < $startNum) {
+                                throw new \Exception("GAGAL! Nomor seri Akhir ({$sAk}) tidak boleh lebih kecil dari Awal ({$sAw}) pada materiil [{$material->name}].");
+                            }
+
+                            $serialCount = ($endNum - $startNum) + 1;
+
+                            if ($serialMultiplier > 1 && ($serialCount % $serialMultiplier !== 0)) {
+                                throw new \Exception("GAGAL! Rentang seri ke-" . ($idxSeri + 1) . " ({$sAw} - {$sAk}) pada materiil [{$material->name}] bersatuan PASANG harus berjumlah genap ({$serialMultiplier} nomor seri per 1 pasang), saat ini berjumlah " . number_format($serialCount, 0, ',', '.') . " seri.");
+                            }
+
+                            $sqty = intdiv($serialCount, $serialMultiplier);
                             $seriesList[] = [
                                 'prefix' => $pfx !== '' ? $pfx : null, 
-                                'awal'   => (int)$sAw, 
-                                'akhir'  => (int)$sAk, 
+                                'awal'   => $startNum, 
+                                'akhir'  => $endNum, 
                                 'qty'    => $sqty
                             ];
-                            $totalSeriQty += $sqty;
+                            $totalUnitFromSeri += $sqty;
                         }
                     }
                     
-                    if ($totalSeriQty > 0) {
-                        $qty = $totalSeriQty;
+                    if ($totalUnitFromSeri > 0) {
+                        $qty = $totalUnitFromSeri;
                     }
                 }
 
@@ -802,297 +844,6 @@ class OutboundController extends Controller
         ];
 
         return view('outbound.print', compact('sppm', 'signatory'));
-    }
-
-    public function downloadTemplate(Request $request)
-    {
-        $request->validate(['category_id' => 'required|exists:material_categories,id']);
-        
-        $categoryId = $request->input('category_id');
-        $category = MaterialCategory::findOrFail($categoryId);
-
-        if (method_exists($this, 'recordLog')) {
-            $this->recordLog('DOWNLOAD', 'TEMPLATE EXCEL KELUAR', null, null, [
-                'Aksi' => 'Mengunduh template import excel',
-                'Kategori' => $category->name
-            ]);
-        }
-
-        $topLevelMaterials = Material::with(['children' => function($q) {
-                $q->orderBy('nomor_urut', 'asc');
-            }])
-            ->where('material_category_id', $categoryId)
-            ->whereNull('parent_id')
-            ->orderBy('nomor_urut', 'asc')
-            ->get();
-
-        if ($topLevelMaterials->isEmpty()) {
-            return redirect()->back()->with('error', 'Tidak bisa mengunduh template: Kategori ini belum memiliki data Master Barang.');
-        }
-
-        $flatMaterials = collect();
-        $hasChildren = false;
-        
-        foreach ($topLevelMaterials as $parent) {
-            if ($parent->children->count() > 0) {
-                $hasChildren = true;
-                foreach ($parent->children as $child) {
-                    $flatMaterials->push($child);
-                }
-            } else {
-                $flatMaterials->push($parent);
-            }
-        }
-
-        $fileName = 'Template_Keluar_' . str_replace(' ', '_', strtoupper($category->name)) . '_' . date('Ymd') . '.xls';
-
-        $headers = [
-            "Content-type"        => "application/vnd.ms-excel",
-            "Content-Disposition" => "attachment; filename=$fileName",
-            "Pragma"              => "no-cache",
-            "Cache-Control"       => "must-revalidate, post-check=0, pre-check=0",
-            "Expires"             => "0"
-        ];
-
-        $callback = function() use ($topLevelMaterials, $flatMaterials, $category, $hasChildren) {
-            echo '<table border="1" style="font-family: Arial; font-size: 10px; text-align: center;">';
-            
-            $headerRows = $hasChildren ? 3 : 2;
-
-            echo '<tr style="font-weight: bold; background-color: #f8f9fa;">';
-            echo '<th rowspan="'.$headerRows.'" style="width: 40px;">NO</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 120px;">TGL SPPM<br>(YYYY-MM-DD)</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 180px;">No. SPPM DITLANTAS</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 100px;">KODE<br>(PREFIX)</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 150px;">NO SERI AWAL</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 150px;">NO SERI AKHIR</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 200px;">TUJUAN PENGIRIMAN</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 150px;">NAMA BAMAT</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 150px;">PANGKAT/ NRP</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 150px;">JABATAN</th>';
-            echo '<th rowspan="'.$headerRows.'" style="width: 150px;">KETERANGAN</th>';
-            
-            echo '<th colspan="'.$flatMaterials->count().'" style="background-color: #fecdd3;">BARANG KELUAR: '.strtoupper($category->name).'</th>';
-            echo '</tr>';
-
-            echo '<tr style="font-weight: bold; background-color: #fecdd3;">';
-            foreach ($topLevelMaterials as $mat) {
-                if ($mat->children->count() > 0) {
-                    echo '<th colspan="'.$mat->children->count().'" style="background-color: #ffe4e6;">'.strtoupper($mat->name).'</th>';
-                } else {
-                    $rs = $hasChildren ? 2 : 1;
-                    if ($rs > 1) {
-                        echo '<th rowspan="'.$rs.'">'.strtoupper($mat->name).'</th>';
-                    } else {
-                        echo '<th>'.strtoupper($mat->name).'</th>';
-                    }
-                }
-            }
-            echo '</tr>';
-
-            if ($hasChildren) {
-                echo '<tr style="font-weight: bold; background-color: #fff1f2;">';
-                foreach ($topLevelMaterials as $mat) {
-                    if ($mat->children->count() > 0) {
-                        foreach ($mat->children as $child) {
-                            echo '<th>'.$child->name.'</th>';
-                        }
-                    }
-                }
-                echo '</tr>';
-            }
-
-            echo '<tr>';
-            echo '<td>1</td>';
-            echo '<td>'.date('Y-m-d').'</td>';
-            echo '<td>SPPM/001/VI/2026/DITLANTAS</td>';
-            echo '<td>H</td>'; 
-            echo '<td>1300001</td>';
-            echo '<td>1400000</td>';
-            echo '<td>POLRES DEMAK</td>';
-            echo '<td>Budi Santoso</td>';
-            echo '<td>IPDA / 12345678</td>';
-            echo '<td>BAUR STNK</td>';
-            echo '<td>Distribusi Rutin</td>';
-            foreach ($flatMaterials as $mat) {
-                echo '<td>50</td>'; 
-            }
-            echo '</tr>';
-            
-            echo '</table>';
-        };
-
-        return response()->stream($callback, 200, $headers);
-    }
-
-    public function importExcel(Request $request)
-    {
-        $request->validate([
-            'category_id' => 'required|exists:material_categories,id',
-            'excel_file'  => 'required|file|mimes:csv,txt'
-        ]);
-
-        $categoryId = $request->input('category_id');
-        $file = $request->file('excel_file');
-        $originalFileName = $file->getClientOriginalName();
-
-        $topLevelMaterials = Material::with(['children' => function($q) {
-                $q->orderBy('nomor_urut', 'asc');
-            }])
-            ->where('material_category_id', $categoryId)
-            ->whereNull('parent_id')
-            ->orderBy('nomor_urut', 'asc')
-            ->get();
-
-        if ($topLevelMaterials->isEmpty()) {
-            return redirect()->back()->with('error', 'Kategori ini tidak memiliki daftar material.');
-        }
-
-        $flatMaterials = collect();
-        $hasChildren = false;
-        
-        foreach ($topLevelMaterials as $parent) {
-            if ($parent->children->count() > 0) {
-                $hasChildren = true;
-                foreach ($parent->children as $child) {
-                    $flatMaterials->push($child);
-                }
-            } else {
-                $flatMaterials->push($parent);
-            }
-        }
-
-        $headerRowsToSkip = $hasChildren ? 3 : 2;
-
-        ini_set('auto_detect_line_endings', true);
-        
-        $handle = fopen($file->getPathname(), "r");
-        
-        $firstLine = fgets($handle);
-        $delimiter = strpos($firstLine, ';') !== false ? ';' : ',';
-        rewind($handle); 
-
-        $rowCounter = 0;
-        $insertedDataCount = 0;
-        $importedSppms = []; 
-
-        DB::beginTransaction();
-        try {
-            while (($data = fgetcsv($handle, 2000, $delimiter)) !== FALSE) {
-                $rowCounter++;
-                if ($rowCounter <= $headerRowsToSkip) continue; 
-
-                if (count($data) < 11) continue; 
-
-                $tglSppmStr   = $data[1] ?? null;
-                $noSppm       = trim($data[2] ?? '');
-                $prefixRaw    = trim($data[3] ?? '');
-                $seriAwalRaw  = trim($data[4] ?? '');
-                $seriAkhirRaw = trim($data[5] ?? '');
-                $tujuanStr    = trim($data[6] ?? '');
-                $namaBamat    = trim($data[7] ?? '');
-                $pangkatNrp   = trim($data[8] ?? '');
-                $jabatan      = trim($data[9] ?? '');
-                $keterangan   = trim($data[10] ?? '');
-
-                if (empty($noSppm) || empty($tujuanStr)) continue; 
-
-                $tglSppm = date('Y-m-d', strtotime($tglSppmStr));
-
-                $cleanPrefix = preg_replace('/[^a-zA-Z]/', '', $prefixRaw);
-                $prefix = $cleanPrefix !== '' ? strtoupper($cleanPrefix) : null;
-                $seriAwal = (!empty($seriAwalRaw) && $seriAwalRaw !== '-') ? (int) str_replace(['.', ','], '', $seriAwalRaw) : null;
-                $seriAkhir = (!empty($seriAkhirRaw) && $seriAkhirRaw !== '-') ? (int) str_replace(['.', ','], '', $seriAkhirRaw) : null;
-
-                $destination = Destination::where('name', 'like', $tujuanStr)->first();
-                if (!$destination) {
-                    throw new \Exception("GAGAL! Tujuan Pengiriman '{$tujuanStr}' pada SPPM '{$noSppm}' tidak ditemukan di Master Data Tujuan.");
-                }
-
-                $existingSppm = OutSppm::where('sppm_no', $noSppm)->first();
-                if ($existingSppm) {
-                    throw new \Exception("Ditemukan duplikat Dokumen Keluar (SPPM) di database untuk nomor: {$noSppm}");
-                }
-
-                $sppm = OutSppm::create([
-                    'sppm_no'        => $noSppm,
-                    'sppm_date'      => $tglSppm,
-                    'destination_id' => $destination->id,
-                    'keterangan'     => $keterangan,
-                    'nama_bamat'     => $namaBamat,
-                    'pangkat'        => $pangkatNrp,
-                    'jabatan'        => $jabatan,
-                    'status'         => 'completed', 
-                    'created_by'     => auth()->id(),
-                    'updated_by'     => auth()->id()
-                ]);
-
-                $log = OutLog::create([
-                    'out_sppm_id'  => $sppm->id,
-                    'batch_number' => 1,
-                    'tgl_keluar'   => $tglSppm,
-                    'keterangan'   => 'Import otomatis via CSV',
-                ]);
-
-                foreach ($flatMaterials as $idx => $material) {
-                    $colIndex = 11 + $idx; 
-                    $qty = isset($data[$colIndex]) ? (int) str_replace(['.', ','], '', $data[$colIndex]) : 0;
-
-                    if ($qty > 0) {
-                        $inQty = InStock::where('material_id', $material->id)->sum('qty_received');
-                        $outQty = OutStock::where('material_id', $material->id)->sum('qty_keluar');
-                        $availableStock = $inQty - $outQty;
-
-                        if ($qty > $availableStock) {
-                            throw new \Exception("GAGAL IMPORT! Stok gudang tidak mencukupi untuk [{$material->name}] pada SPPM {$noSppm}. Diminta: {$qty}, Tersedia: {$availableStock}");
-                        }
-
-                        OutDetail::create([
-                            'out_sppm_id'  => $sppm->id,
-                            'material_id'  => $material->id,
-                            'target_qty'   => $qty,
-                            'harga_satuan' => 0,
-                            'harga_total'  => 0,
-                        ]);
-
-                        OutStock::create([
-                            'out_log_id'  => $log->id,
-                            'material_id' => $material->id,
-                            'qty_keluar'  => $qty,
-                            'prefix'      => $prefix,
-                            'seri_awal'   => $seriAwal,
-                            'seri_akhir'  => $seriAkhir,
-                        ]);
-                    }
-                }
-                
-                $insertedDataCount++;
-                $importedSppms[] = $noSppm; 
-            }
-            fclose($handle);
-            
-            if ($insertedDataCount === 0) {
-                throw new \Exception("Sistem membaca file, tetapi tidak ada baris data yang valid.");
-            }
-
-            if (method_exists($this, 'recordLog')) {
-                $this->recordLog('IMPORT', 'DOKUMEN SPPM KELUAR', null, null, [
-                    'Nama File CSV'       => $originalFileName,
-                    'Total Baris Sukses'  => $insertedDataCount,
-                    'Daftar SPPM Keluar'  => implode(', ', $importedSppms)
-                ]);
-            }
-
-            DB::commit();
-        } catch (\Exception $e) {
-            DB::rollBack();
-            if (is_resource($handle)) {
-                fclose($handle);
-            }
-            return redirect()->back()->with('error', 'Gagal memproses file import: ' . $e->getMessage());
-        }
-
-        return redirect()->route('outbounds.index')->with('success', "Data Barang Keluar berhasil diimport ($insertedDataCount baris dokumen SPPM).");
     }
 
     public function fixOldDataOutbound()

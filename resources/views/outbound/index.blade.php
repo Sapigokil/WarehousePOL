@@ -378,6 +378,7 @@
                                                         
                                                         @foreach($sortedChildren as $childDetail)
                                                             @php
+                                                                $isPasangChild = strtoupper(trim((string) ($childDetail->material->satuan ?? ''))) === 'PASANG';
                                                                 $childSerialStocks = $allOutStocks->where('material_id', $childDetail->material_id)
                                                                     ->filter(fn($st) => !is_null($st->seri_awal) || !is_null($st->seri_akhir));
                                                             @endphp
@@ -397,9 +398,17 @@
                                                                         @if($childSerialStocks->count() > 0)
                                                                             <div class="d-flex flex-column align-items-start">
                                                                                 @foreach($childSerialStocks as $st)
+                                                                                    @php
+                                                                                        $serialCount = (!is_null($st->seri_awal) && !is_null($st->seri_akhir) && $st->seri_akhir >= $st->seri_awal)
+                                                                                            ? ($st->seri_akhir - $st->seri_awal + 1)
+                                                                                            : 0;
+                                                                                        $pillLabel = ($isPasangChild && $serialCount > 0)
+                                                                                            ? number_format($st->qty_keluar, 0, ',', '.') . ' psg (' . number_format($serialCount, 0, ',', '.') . ' seri)'
+                                                                                            : number_format($st->qty_keluar, 0, ',', '.');
+                                                                                    @endphp
                                                                                     <span class="serial-range-pill">
                                                                                         <span>{!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}</span>
-                                                                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ number_format($st->qty_keluar, 0, ',', '.') }}</span>
+                                                                                        <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ $pillLabel }}</span>
                                                                                     </span>
                                                                                 @endforeach
                                                                             </div>
@@ -418,6 +427,7 @@
                                                 
                                                 @else
                                                     @php
+                                                        $isPasangParent = strtoupper(trim((string) ($parentDetail->material->satuan ?? ''))) === 'PASANG';
                                                         $parentSerialStocks = $allOutStocks->where('material_id', $parentDetail->material_id)
                                                             ->filter(fn($st) => !is_null($st->seri_awal) || !is_null($st->seri_akhir));
                                                     @endphp
@@ -437,9 +447,17 @@
                                                                 @if($parentSerialStocks->count() > 0)
                                                                     <div class="d-flex flex-column align-items-start">
                                                                         @foreach($parentSerialStocks as $st)
+                                                                            @php
+                                                                                $serialCount = (!is_null($st->seri_awal) && !is_null($st->seri_akhir) && $st->seri_akhir >= $st->seri_awal)
+                                                                                    ? ($st->seri_akhir - $st->seri_awal + 1)
+                                                                                    : 0;
+                                                                                $pillLabel = ($isPasangParent && $serialCount > 0)
+                                                                                    ? number_format($st->qty_keluar, 0, ',', '.') . ' psg (' . number_format($serialCount, 0, ',', '.') . ' seri)'
+                                                                                    : number_format($st->qty_keluar, 0, ',', '.');
+                                                                            @endphp
                                                                             <span class="serial-range-pill">
                                                                                 <span>{!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}</span>
-                                                                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ number_format($st->qty_keluar, 0, ',', '.') }}</span>
+                                                                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger" style="font-size: 0.6rem;">{{ $pillLabel }}</span>
                                                                             </span>
                                                                         @endforeach
                                                                     </div>

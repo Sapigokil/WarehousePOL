@@ -238,6 +238,9 @@
                             @if($isLocked)
                                 @php $parentNo = 1; @endphp
                                 @foreach($outbound->details as $idx => $detail)
+                                    @php
+                                        $isPasang = strtoupper(trim((string) ($detail->material->satuan ?? ''))) === 'PASANG';
+                                    @endphp
                                     <tr>
                                         <td class="text-center fw-bold text-muted" style="font-size: 0.85rem;">{{ is_null($detail->material->parent_id) ? $parentNo++ : '' }}</td>
                                         <td>
@@ -256,8 +259,15 @@
                                                         <small class="text-muted"><i class="fa-solid fa-tags"></i> Seri Keluar:</small><br>
                                                         @foreach($outStocks as $st)
                                                             @if($st->seri_awal !== null)
+                                                                @php
+                                                                    $serialCount = ($st->seri_akhir >= $st->seri_awal) ? ($st->seri_akhir - $st->seri_awal + 1) : 0;
+                                                                    $badgeLabel = $isPasang
+                                                                        ? number_format($st->qty_keluar, 0, ',', '.') . ' psg (' . number_format($serialCount, 0, ',', '.') . ' seri)'
+                                                                        : number_format($st->qty_keluar, 0, ',', '.');
+                                                                @endphp
                                                                 <span class="badge bg-secondary bg-opacity-10 text-dark border mb-1" style="font-size: 0.7rem; font-weight: normal;">
                                                                     {!! $formatSeriVisual($st->prefix, $st->seri_awal, $st->seri_akhir) !!}
+                                                                    <strong class="text-danger ms-1">[{{ $badgeLabel }}]</strong>
                                                                 </span>
                                                             @endif
                                                         @endforeach
@@ -309,7 +319,7 @@
 
 <!-- MODAL WIZARD SERI (Hanya ditampilkan jika belum dikunci) -->
 @if(!$isLocked)
-<div class="modal fade" id="modalSeriWizard" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+<div class="modal fade" id="modalSeriWizard" tabindex="-1" aria-hidden="true" data-bs-backdrop="static" data-multiplier="1">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-light border-bottom-0 pb-3">
@@ -318,7 +328,11 @@
             </div>
             <div class="modal-body p-4 bg-white">
                 <div class="d-flex justify-content-between mb-3">
-                    <div><span class="text-muted small">Materiil:</span> <strong id="wizard-mat-name" class="d-block text-dark"></strong></div>
+                    <div>
+                        <span class="text-muted small">Materiil:</span>
+                        <strong id="wizard-mat-name" class="d-block text-dark"></strong>
+                        <span id="wizard-pair-note" class="badge bg-info bg-opacity-10 text-info border border-info mt-1 d-none" style="font-size: 0.7rem;">1 Pasang = 2 Nomor Seri</span>
+                    </div>
                     <div class="text-end"><span class="text-muted small">Target Qty Keluar:</span> <strong id="wizard-target-qty" class="d-block text-danger fs-5">0</strong></div>
                 </div>
                 <div class="table-responsive">
@@ -366,6 +380,18 @@
     
     // Injeksi serial yang sudah tersimpan untuk form Edit
     const savedSerials = {!! json_encode($savedSerials) !!};
+
+    function getRowSerialMultiplier(idx) {
+        const qtyInput = document.querySelector(`.data-qty-input[data-index="${idx}"]`);
+        if (qtyInput && qtyInput.dataset.multiplier) {
+            return parseInt(qtyInput.dataset.multiplier, 10) || 1;
+        }
+        const container = document.querySelector(`.serial-inputs-container[data-index="${idx}"]`);
+        if (container && container.dataset.multiplier) {
+            return parseInt(container.dataset.multiplier, 10) || 1;
+        }
+        return 1;
+    }
 
     function terbilang(n) {
         const bil = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
@@ -419,6 +445,7 @@
         if (!serialRow || !container) return;
 
         const idx = container.dataset.index;
+        const multiplier = getRowSerialMultiplier(idx);
         const qtyInput = document.querySelector(`.data-qty-input[data-index="${idx}"]`);
         const endInput = serialRow.querySelector('.serial-end-input');
 
@@ -429,37 +456,41 @@
 
         if (!qtyInput || !endInput) return;
 
-        const totalQty = parseInt(qtyInput.value) || 0;
-        if (totalQty <= 0 || startRaw === '') {
+        const totalUnitQty = parseInt(qtyInput.value) || 0;
+        if (totalUnitQty <= 0 || startRaw === '') {
             if (startRaw === '') endInput.value = '';
             return;
         }
 
-        // Hitung total qty dari baris seri lain dalam container yang sama (jika terpecah beberapa rentang)
-        let otherRowsQty = 0;
+        // Hitung total unit (pasang/lembar) dari baris seri lain dalam container yang sama
+        let otherRowsUnitQty = 0;
         container.querySelectorAll('.serial-row').forEach(row => {
             if (row !== serialRow) {
                 const oStart = row.querySelector('.serial-start-input')?.value.replace(/\D/g, '') || '';
                 const oEnd = row.querySelector('.serial-end-input')?.value.replace(/\D/g, '') || '';
                 if (oStart !== '' && oEnd !== '') {
-                    const diff = (parseInt(oEnd, 10) - parseInt(oStart, 10)) + 1;
-                    if (diff > 0) otherRowsQty += diff;
+                    const serialDiff = (parseInt(oEnd, 10) - parseInt(oStart, 10)) + 1;
+                    if (serialDiff > 0) {
+                        otherRowsUnitQty += Math.floor(serialDiff / multiplier);
+                    }
                 }
             }
         });
 
-        const rowQty = Math.max(1, totalQty - otherRowsQty);
+        const rowUnitQty = Math.max(1, totalUnitQty - otherRowsUnitQty);
+        const rowSerialCount = rowUnitQty * multiplier;
         const startNum = parseInt(startRaw, 10);
-        const endNum = startNum + rowQty - 1;
+        const endNum = startNum + rowSerialCount - 1;
 
         endInput.value = formatSeriVisual(endNum.toString());
     }
 
-    // FUNGSI: Auto-Fill Nomor Seri berdasarkan Qty dan FIFO Gudang
+    // FUNGSI: Auto-Fill Nomor Seri berdasarkan Qty dan FIFO Gudang (mendukung PASANG 1:2)
     function autoFillSerials(idx, qty, stocksStr) {
         const container = document.querySelector(`.serial-inputs-container[data-index="${idx}"]`);
         if (!container) return;
 
+        const multiplier = getRowSerialMultiplier(idx);
         const currentBtn = container.querySelector('.btn-wizard');
         const btnHtml = currentBtn ? currentBtn.outerHTML : '';
 
@@ -477,20 +508,21 @@
         let stocks = [];
         try { stocks = JSON.parse(stocksStr); } catch(e) {}
 
-        let sisa = qty;
+        let sisaUnit = qty;
         let newHtml = '';
         let loopIdx = 0;
 
         // Looping data stok di gudang (sudah terurut FIFO sesuai Code & Seri terkecil)
         for (let i = 0; i < stocks.length; i++) {
-            if (sisa <= 0) break;
+            if (sisaUnit <= 0) break;
             
             let batch = stocks[i];
-            let batchQty = parseInt(batch.qty) || 0;
-            let ambil = Math.min(batchQty, sisa);
+            let batchUnitQty = parseInt(batch.qty) || 0;
+            let ambilUnit = Math.min(batchUnitQty, sisaUnit);
+            let ambilSeri = ambilUnit * multiplier;
 
             let startNum = batch.seri_awal ? parseInt(batch.seri_awal.toString().replace(/\D/g, '')) : null;
-            let endNum = startNum !== null ? startNum + ambil - 1 : null;
+            let endNum = startNum !== null ? startNum + ambilSeri - 1 : null;
 
             let pfx = batch.prefix || '';
             let sStart = startNum !== null ? formatSeriVisual(startNum) : '';
@@ -506,7 +538,7 @@
                 ${appendHtml}
             </div>`;
 
-            sisa -= ambil;
+            sisaUnit -= ambilUnit;
             loopIdx++;
         }
 
@@ -653,6 +685,8 @@
                     function buildRow(mat, gIndex, noText, isParent) {
                         const hasChildren = mat.children && mat.children.length > 0;
                         const hasCode = (mat.code && mat.code !== '' && mat.code !== '-');
+                        const isPasang = String(mat.satuan || '').trim().toUpperCase() === 'PASANG';
+                        const multiplier = isPasang ? 2 : 1;
                         let codeHtml = hasCode ? `<div class="text-muted fw-bold mt-0.5" style="font-size: ${isParent ? '0.8rem' : '0.7rem'};">KODE : ${mat.code}</div>` : '';
                         
                         let stocksData = mat.stocks || mat.fifo_queue || [];
@@ -672,15 +706,19 @@
                             </button>`;
                         }
 
+                        let pairBadgeHtml = (mat.pakai_seri == 1 && isPasang && !(isParent && hasChildren))
+                            ? `<span class="badge bg-info bg-opacity-10 text-info border border-info ms-1" style="font-size:0.58rem;">2 Seri / Pasang</span>`
+                            : '';
+
                         let serialInputHtml = '';
                         if (mat.pakai_seri == 1 && !(isParent && hasChildren)) {
                             serialInputHtml = `
-                                <div class="mt-2 serial-inputs-container" data-index="${gIndex}" data-pakaiseri="1">
+                                <div class="mt-2 serial-inputs-container" data-index="${gIndex}" data-pakaiseri="1" data-multiplier="${multiplier}">
                                     <div class="d-flex gap-1 mb-1 serial-row">
                                         <input type="text" name="items[${gIndex}][serials][0][prefix]" class="form-control form-control-sm text-center fw-bold" style="max-width:50px; font-size:0.7rem;" placeholder="Pfx">
                                         <input type="text" name="items[${gIndex}][serials][0][start]" class="form-control form-control-sm text-center serial-start-input format-seri" style="font-size:0.7rem;" placeholder="Seri Awal">
                                         <input type="text" name="items[${gIndex}][serials][0][end]" class="form-control form-control-sm text-center serial-end-input format-seri" style="font-size:0.7rem;" placeholder="Seri Akhir">
-                                        <button type="button" class="btn btn-sm btn-outline-primary btn-wizard px-2 shadow-sm" data-index="${gIndex}" data-matname="${mat.name}" data-stocks="${stocksDataString}" title="Pilih dari Stok Gudang">
+                                        <button type="button" class="btn btn-sm btn-outline-primary btn-wizard px-2 shadow-sm" data-index="${gIndex}" data-matname="${mat.name}" data-multiplier="${multiplier}" data-stocks="${stocksDataString}" title="Pilih dari Stok Gudang">
                                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                                         </button>
                                     </div>
@@ -709,6 +747,7 @@
                             <td>
                                 ${!isParent ? '<i class="fa-solid fa-turn-up fa-rotate-90 text-muted me-1 opacity-50"></i>' : ''}
                                 <span class="text-dark d-inline-block ${isParent ? 'fw-bold' : 'fw-semibold'}" style="font-size: ${isParent ? '0.9rem' : '0.8rem'};">${mat.name}</span>
+                                ${pairBadgeHtml}
                                 ${codeHtml}
                                 ${serialInputHtml}
                             </td>
@@ -721,7 +760,7 @@
                             <td class="text-center align-middle">${stockBadge}</td>
                             <td class="align-middle">
                                 <div class="d-flex justify-content-center align-items-center">
-                                    <input type="number" name="items[${gIndex}][target_qty]" id="target_${gIndex}" class="form-control form-control-sm text-center fw-bold text-danger data-qty-input" style="max-width: 85px;" data-index="${gIndex}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" data-isharga="${isHargaVal}" data-stocks="${stocksDataString}" ${qtyInputAttrs} ${readonlyAttr}>
+                                    <input type="number" name="items[${gIndex}][target_qty]" id="target_${gIndex}" class="form-control form-control-sm text-center fw-bold text-danger data-qty-input" style="max-width: 85px;" data-index="${gIndex}" data-multiplier="${multiplier}" data-ismain="${isMainVal}" data-jmlxinduk="${isJmlxVal}" data-isharga="${isHargaVal}" data-stocks="${stocksDataString}" ${qtyInputAttrs} ${readonlyAttr}>
                                     ${unlinkBtnHtml}
                                 </div>
                             </td>
@@ -836,6 +875,7 @@
         if(wizardBtn) {
             const idx = wizardBtn.dataset.index;
             const matName = wizardBtn.dataset.matname;
+            const multiplier = parseInt(wizardBtn.dataset.multiplier, 10) || getRowSerialMultiplier(idx);
             const stocks = JSON.parse(wizardBtn.dataset.stocks || '[]');
             
             const targetQtyInput = document.querySelector(`.data-qty-input[data-index="${idx}"]`);
@@ -844,6 +884,19 @@
             if(targetQty <= 0) {
                 alert('PENTING: Silakan ketik Target Keluar (Qty) di tabel utama terlebih dahulu sebelum memilih seri stok.');
                 return;
+            }
+
+            if (modalSeriWizardEl) {
+                modalSeriWizardEl.dataset.multiplier = multiplier;
+            }
+
+            const pairNoteEl = document.getElementById('wizard-pair-note');
+            if (pairNoteEl) {
+                if (multiplier > 1) {
+                    pairNoteEl.classList.remove('d-none');
+                } else {
+                    pairNoteEl.classList.add('d-none');
+                }
             }
 
             document.getElementById('wizard-mat-name').textContent = matName;
@@ -958,6 +1011,8 @@
     document.getElementById('btn-apply-wizard')?.addEventListener('click', function() {
         const target = parseInt(document.getElementById('wizard-target-qty').textContent) || 0;
         const totalQty = parseInt(document.getElementById('wizard-total-taken').textContent) || 0;
+        const originalIdx = document.getElementById('wizard-index').value;
+        const multiplier = parseInt(modalSeriWizardEl?.dataset.multiplier, 10) || getRowSerialMultiplier(originalIdx);
 
         if(totalQty !== target) {
             if(!confirm(`Total Qty yang diambil (${totalQty}) tidak sama dengan target form (${target}). Ingin tetap menerapkan rentang ini?`)) {
@@ -983,7 +1038,8 @@
                 
                 if(startRaw) {
                     const startNum = parseInt(startRaw, 10);
-                    endRaw = startNum + qty - 1;
+                    const serialCount = qty * multiplier;
+                    endRaw = startNum + serialCount - 1;
                 }
                 
                 selectedSerials.push({
@@ -998,7 +1054,6 @@
             selectedSerials.push({prefix:'', start:'', end:''}); 
         }
 
-        const originalIdx = document.getElementById('wizard-index').value;
         const targetQtyInput = document.querySelector(`.data-qty-input[data-index="${originalIdx}"]`);
 
         if (targetQtyInput && totalQty !== target && totalQty > 0 && !allowMinusStock) {
