@@ -17,6 +17,18 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class OutboundKhususController extends Controller
 {
+    /**
+     * Menentukan pengali nomor seri berdasarkan satuan materiil (PASANG = 2 seri per 1 unit)
+     */
+    private function getSerialMultiplier(?Material $material): int
+    {
+        if (!$material || is_null($material->satuan)) {
+            return 1;
+        }
+
+        return strtoupper(trim((string) $material->satuan)) === 'PASANG' ? 2 : 1;
+    }
+
     // --- FUNGSI DOWNLOAD TEMPLATE EXCEL OUTBOUND KHUSUS (MENU A) - NATIVE XLSX ---
     public function downloadTemplate(Request $request)
     {
@@ -395,7 +407,7 @@ class OutboundKhususController extends Controller
                     'sppm_no'        => $currentSppmNo,
                     'sppm_date'      => $tglSppm,
                     'destination_id' => $destination->id,
-                    'keterangan'     => 'Import Migrasi Data Baru',
+                    'keterangan'     => null,
                     'nama_bamat'     => $namaBamat,
                     'pangkat'        => $pangkatNrp,
                     'jabatan'        => $jabatan,
@@ -408,7 +420,7 @@ class OutboundKhususController extends Controller
                     'out_sppm_id'  => $sppm->id,
                     'batch_number' => 1,
                     'tgl_keluar'   => $tglSppm,
-                    'keterangan'   => 'Import & Realisasi Otomatis',
+                    'keterangan'   => null,
                 ]);
 
                 foreach ($colMap as $map) {
@@ -418,12 +430,17 @@ class OutboundKhususController extends Controller
 
                     if ($targetQty <= 0) continue;
 
+                    // Normalisasi Prefix (Kosong atau tanpa_prefix = null)
                     $prefix = null;
-                    if ($map['code']) {
-                        $prefix = strtoupper(preg_replace('/[^a-zA-Z]/', '', $row[$map['code']] ?? ''));
-                    }
-                    if (!$prefix && $map['huruf']) {
-                        $prefix = strtoupper(preg_replace('/[^a-zA-Z]/', '', $row[$map['huruf']] ?? ''));
+                    if ((int) ($mat->tanpa_prefix ?? 0) === 0) {
+                        if ($map['code']) {
+                            $cleanCode = strtoupper(preg_replace('/[^a-zA-Z]/', '', $row[$map['code']] ?? ''));
+                            $prefix = $cleanCode !== '' ? $cleanCode : null;
+                        }
+                        if ($prefix === null && $map['huruf']) {
+                            $cleanHuruf = strtoupper(preg_replace('/[^a-zA-Z]/', '', $row[$map['huruf']] ?? ''));
+                            $prefix = $cleanHuruf !== '' ? $cleanHuruf : null;
+                        }
                     }
 
                     $hargaSatuan = 0;
@@ -435,27 +452,42 @@ class OutboundKhususController extends Controller
                         $hargaTotal = $hargaSatuan * $targetQty;
                     }
 
+                    $serialMultiplier = $this->getSerialMultiplier($mat);
                     $seriesList = [];
-                    $totalSeriQty = 0;
+                    $totalSeriUnitQty = 0;
+
                     if ($mat->pakai_seri == 1 && !empty($map['series'])) {
                         foreach ($map['series'] as $seriCols) {
                             $sAw = preg_replace('/[^0-9]/', '', $row[$seriCols['awal']] ?? '');
                             $sAk = preg_replace('/[^0-9]/', '', $row[$seriCols['akhir']] ?? '');
                             if ($sAw !== '' && $sAk !== '') {
-                                $qty = ((int) $sAk - (int) $sAw) + 1;
+                                $startNum = (int) $sAw;
+                                $endNum = (int) $sAk;
+
+                                if ($endNum < $startNum) {
+                                    throw new \Exception("SPPM {$currentSppmNo} ({$mat->name}): Seri Akhir ({$sAk}) tidak boleh lebih kecil dari Seri Awal ({$sAw}).");
+                                }
+
+                                $serialCount = ($endNum - $startNum) + 1;
+
+                                if ($serialMultiplier > 1 && ($serialCount % $serialMultiplier !== 0)) {
+                                    throw new \Exception("SPPM {$currentSppmNo} ({$mat->name}): Rentang seri ({$sAw} - {$sAk}) untuk satuan PASANG harus berjumlah genap ({$serialMultiplier} seri per pasang), ditemukan {$serialCount} seri.");
+                                }
+
+                                $unitQty = intdiv($serialCount, $serialMultiplier);
                                 $seriesList[] = [
-                                    'awal'  => (int) $sAw,
-                                    'akhir' => (int) $sAk,
-                                    'qty'   => $qty
+                                    'awal'  => $startNum,
+                                    'akhir' => $endNum,
+                                    'qty'   => $unitQty
                                 ];
-                                $totalSeriQty += $qty;
+                                $totalSeriUnitQty += $unitQty;
                             }
                         }
                     }
 
                     $isSerialized = ($mat->pakai_seri == 1 && !empty($seriesList));
                     if ($isSerialized) {
-                        $targetQty = $totalSeriQty; 
+                        $targetQty = $totalSeriUnitQty; 
                         if ($hargaSatuan > 0) {
                             $hargaTotal = $hargaSatuan * $targetQty;
                         }

@@ -152,7 +152,7 @@ class InboundImport implements ToCollection
                     'no_bappm'             => $noBappm, 
                     'material_category_id' => $this->categoryId,
                     'warehouse_id'         => $warehouseId,
-                    'notes'                => 'Import otomatis via Excel',
+                    'notes'                => null,
                     'status'               => 'completed',
                     'created_by'           => auth()->id(),
                     'updated_by'           => auth()->id()
@@ -163,7 +163,7 @@ class InboundImport implements ToCollection
                     'batch_number' => 1,
                     'receive_date' => $tglPenerimaan,
                     'receiver_name'=> auth()->user()->name ?? 'Admin Gudang',
-                    'notes'        => 'Import otomatis via Excel'
+                    'notes'        => null
                 ]);
 
                 $serialParsed = $parseSerial($nomorSeriStr);

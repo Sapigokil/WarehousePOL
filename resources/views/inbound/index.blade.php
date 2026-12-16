@@ -30,20 +30,51 @@
         z-index: 2;
     }
 
-    /* Tata Letak Tabel Kompak & Berbobot */
-    .table-dense {
+    /* Frame Spesifik Tabel agar Scroll Horizontal & Vertikal Selalu Terlihat */
+    .table-frame {
         width: 100%;
-        border-collapse: collapse;
+        max-height: calc(100vh - 275px);
+        min-height: 300px;
+        overflow: auto;
         background-color: #ffffff;
         border: 1px solid #e2e8f0;
         border-radius: 8px;
-        overflow: hidden;
+        position: relative;
     }
-    .table-dense thead {
-        background-color: #f8fafc;
-        border-bottom: 2px solid #e2e8f0;
+    .table-frame::-webkit-scrollbar {
+        width: 9px;
+        height: 9px;
+    }
+    .table-frame::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 8px;
+    }
+    .table-frame::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 8px;
+    }
+    .table-frame::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+    @media (max-width: 768px) {
+        .table-frame {
+            max-height: calc(100vh - 340px);
+        }
+    }
+
+    /* Tata Letak Tabel Kompak & Berbobot */
+    .table-dense {
+        width: 100%;
+        min-width: 980px;
+        border-collapse: collapse;
+        background-color: #ffffff;
     }
     .table-dense thead th {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background-color: #f8fafc;
+        box-shadow: inset 0 -2px 0 #e2e8f0;
         color: #475569;
         font-size: 0.75rem;
         text-transform: uppercase;
@@ -51,6 +82,7 @@
         padding: 12px 15px;
         font-weight: 700;
         vertical-align: middle;
+        white-space: nowrap;
     }
     .table-dense tbody tr.main-row {
         border-bottom: 1px solid #f1f5f9;
@@ -101,7 +133,7 @@
 
 @section('content')
 
-<div class="header-banner d-flex justify-content-between align-items-center">
+<div class="header-banner d-flex justify-content-between align-items-center flex-wrap gap-3">
     <i class="fa-solid fa-truck-ramp-box header-banner-icon"></i>
     
     <div class="header-content">
@@ -197,7 +229,7 @@
 <form id="massDeleteForm" action="{{ route('inbound.mass_destroy') }}" method="POST">
     @csrf
     @method('DELETE')
-    <div class="table-responsive shadow-sm" style="border-radius: 8px;">
+    <div class="table-frame shadow-sm">
         <table class="table-dense">
             <thead>
                 <tr>
@@ -304,18 +336,18 @@
                         </div>
                     </td>
                     @endcan
-                    <td>
+                    <td class="text-nowrap">
                         <button class="accordion-toggle collapsed text-start" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSppm{{ $sppm->id }}" aria-expanded="false">
                             <i class="fa-solid fa-chevron-right me-2"></i>
                             <i class="fa-solid fa-file-invoice text-theme me-2 opacity-75"></i> <span class="fw-bold text-dark">{{ $sppm->sppm_no }}</span>
                             <span class="badge bg-secondary bg-opacity-10 text-secondary border ms-2" style="font-size: 0.7rem;">{{ $sppm->details->count() }} Item</span>
                         </button>
                     </td>
-                    <td>
+                    <td class="text-nowrap">
                         <span class="badge bg-light text-secondary border px-2 py-0.5" style="font-size: 0.75rem;">{{ $sppm->category->name ?? '-' }}</span>
                     </td>
 
-                    <td class="text-center fw-bold">
+                    <td class="text-center fw-bold text-nowrap">
                         @if($sppm->main_qty > 0)
                             {{ number_format($sppm->main_qty, 0, ',', '.') }}
                             <small class="text-muted fw-normal">{{ $sppm->main_satuan }}</small>
@@ -323,16 +355,16 @@
                             <span class="text-muted fw-normal">-</span>
                         @endif
                     </td>
-                    <td class="fw-semibold">
+                    <td class="fw-semibold text-nowrap">
                         {{ \Carbon\Carbon::parse($sppm->sppm_date)->format('d M Y') }}
                     </td>
                     
-                    <td>
+                    <td class="text-nowrap">
                         <span class="text-dark d-block fw-semibold" style="font-size: 0.8rem;">{{ $sppm->updated_at->diffForHumans() }}</span>
                         <span class="text-muted d-block mt-0.5" style="font-size: 0.75rem;"><i class="fa-solid fa-user-pen me-1 opacity-50"></i>{{ $sppm->updater->name ?? 'Sistem' }}</span>
                     </td>
 
-                    <td class="text-center">
+                    <td class="text-center text-nowrap">
                         @if($sppm->status == 'completed')
                             <span class="status-badge bg-success bg-opacity-10 text-success border border-success">SELESAI</span>
                         @elseif($sppm->status == 'partial')
@@ -341,7 +373,7 @@
                             <span class="status-badge bg-secondary bg-opacity-10 text-secondary border border-secondary">TUNDA</span>
                         @endif
                     </td>
-                    <td class="text-center">
+                    <td class="text-center text-nowrap">
                         <div class="d-flex justify-content-center align-items-center flex-nowrap gap-1">
                             <!-- TOMBOL SHOW (READ-ONLY) -->
                             <a href="{{ route('inbound.show', $sppm->id) }}" class="btn btn-sm btn-light border shadow-none rounded-1 px-2 py-0.5" style="font-size: 0.8rem;" title="Lihat Detail (Read-Only)">
@@ -377,7 +409,7 @@
                                         @endcan
                                     @endif
                                 </div>
-                                <div class="table-responsive bg-white border rounded">
+                                <div class="bg-white border rounded">
                                     <table class="table nested-table mb-0 text-nowrap">
                                         <thead>
                                             <tr>
