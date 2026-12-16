@@ -114,9 +114,14 @@
                 $s = str_pad($num ?? 0, 9, '0', STR_PAD_LEFT);
                 return substr($s, 0, 3) . '.' . substr($s, 3, 3) . '.' . substr($s, 6, 3);
             };
-            $p = $prefix ? $prefix . ' ' : '';
+            $p = ($prefix !== null && trim((string) $prefix) !== '') ? strtoupper(trim((string) $prefix)) . ' ' : '';
             return "NO : " . $p . $padAndDot($start) . " - " . $padAndDot($end);
         };
+
+        // Kumpulkan seluruh out_stocks dari relasi logs yang sudah di-load pada $sppm
+        $allOutStocks = $sppm->logs ? $sppm->logs->flatMap(function($log) {
+            return $log->outStocks ?? collect();
+        }) : collect();
         
         // Menghitung total baris untuk rowspan kolom Keterangan (termasuk 1 baris spacer kosong di bawah)
         $totalRows = count($sppm->details) + 1;
@@ -159,7 +164,7 @@
             <tr>
                 <td>Diperintahkan untuk mendistribusikan kepada</td>
                 <td>:</td>
-                <td>{{ strtoupper($sppm->destination->name) }}</td>
+                <td>{{ strtoupper($sppm->destination->name ?? '-') }}</td>
             </tr>
             <tr>
                 <td>Berdasarkan</td>
@@ -253,11 +258,9 @@
                                         
                                         @if($childDetail->material->pakai_seri == 1 && $childDetail->target_qty > 0)
                                             @php
-                                                $outStocks = App\Models\OutStock::whereHas('outLog', function($q) use ($outbound) {
-                                                    $q->where('out_sppm_id', $outbound->id);
-                                                })->where('material_id', $detail->material_id)->get();
+                                                $childOutStocks = $allOutStocks->where('material_id', $childDetail->material_id);
                                             @endphp
-                                            @foreach($outStocks as $st)
+                                            @foreach($childOutStocks as $st)
                                                 @if($st->seri_awal !== null)
                                                     <div style="font-size: 8.5pt; margin-top: 3px; margin-bottom: 5px;">
                                                         {!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}
@@ -290,13 +293,9 @@
                                 {{ strtoupper($parentDetail->material->name) }}
                                 @if($parentDetail->material->pakai_seri == 1 && $parentDetail->target_qty > 0)
                                     @php
-                                        $outStocks = App\Models\OutStock::whereHas('outLog', function($q) use ($sppm) {
-                                            $q->where('out_sppm_id', $sppm->id);
-                                        })->whereHas('stock', function($q) use ($parentDetail) {
-                                            $q->where('material_id', $parentDetail->material_id);
-                                        })->get();
+                                        $parentOutStocks = $allOutStocks->where('material_id', $parentDetail->material_id);
                                     @endphp
-                                    @foreach($outStocks as $st)
+                                    @foreach($parentOutStocks as $st)
                                         @if($st->seri_awal !== null)
                                             <div style="font-size: 8.5pt; margin-top: 3px; margin-bottom: 5px;">
                                                 {!! $formatSeri($st->prefix, $st->seri_awal, $st->seri_akhir) !!}
@@ -338,17 +337,17 @@
                         <tr>
                             <td width="30%" style="padding: 2px 0;">Nama</td>
                             <td width="5%" style="padding: 2px 0;">:</td>
-                            <td style="padding: 2px 0;">{{ strtoupper($sppm->destination->nama ?? str_repeat('.', 20)) }}</td>
+                            <td style="padding: 2px 0;">{{ strtoupper($sppm->nama_bamat ?? $sppm->destination->nama ?? str_repeat('.', 20)) }}</td>
                         </tr>
                         <tr>
                             <td style="padding: 2px 0;">Pangkat/ NRP</td>
                             <td style="padding: 2px 0;">:</td>
-                            <td style="padding: 2px 0;">{{ strtoupper($sppm->destination->pangkat_nrp ?? str_repeat('.', 20)) }}</td>
+                            <td style="padding: 2px 0;">{{ strtoupper($sppm->pangkat ?? $sppm->destination->pangkat_nrp ?? str_repeat('.', 20)) }}</td>
                         </tr>
                         <tr>
                             <td style="padding: 2px 0;">Jabatan</td>
                             <td style="padding: 2px 0;">:</td>
-                            <td style="padding: 2px 0;">{{ strtoupper($sppm->destination->jabatan ?? str_repeat('.', 20)) }}</td>
+                            <td style="padding: 2px 0;">{{ strtoupper($sppm->jabatan ?? $sppm->destination->jabatan ?? str_repeat('.', 20)) }}</td>
                         </tr>
                         <tr>
                             <td style="padding: 2px 0;">Tanda Tangan</td>
